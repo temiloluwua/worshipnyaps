@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { setSentryUser } from '../lib/sentry';
@@ -28,7 +28,16 @@ export function useAuth() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Supabase fires getSession() AND the initial onAuthStateChange on mount,
+  // each calling fetchProfile() with the same id — a duplicate users?id=…
+  // request every pageload (Sentry JAVASCRIPT-REACT-3 N+1). Track the id we've
+  // already fetched so the second call no-ops. Reset on sign-out/error so a
+  // real re-fetch still happens.
+  const fetchedProfileIdRef = useRef<string | null>(null);
+
   const fetchProfile = async (userId: string) => {
+    if (fetchedProfileIdRef.current === userId) return;
+    fetchedProfileIdRef.current = userId;
     // On a brand-new OAuth (Google/Apple) sign-up, the public.users row is
     // created by the handle_new_user trigger a beat after the auth user
     // exists. The auth listener fires once, so if we fetch before the trigger
@@ -41,6 +50,7 @@ export function useAuth() {
         .maybeSingle();
       if (error) {
         console.error('Failed to fetch profile:', error);
+        fetchedProfileIdRef.current = null; // allow a retry on the next auth event
         return;
       }
       if (data) {
@@ -89,6 +99,7 @@ export function useAuth() {
       if (currentSession?.user) {
         fetchProfile(currentSession.user.id);
       } else {
+        fetchedProfileIdRef.current = null;
         setProfile(null);
       }
       setLoading(false);
@@ -103,6 +114,7 @@ export function useAuth() {
 
   const signOut = async () => {
     await supabase.auth.signOut();
+    fetchedProfileIdRef.current = null;
     setProfile(null);
   };
 
