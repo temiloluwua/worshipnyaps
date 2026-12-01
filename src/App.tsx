@@ -93,6 +93,9 @@ function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [showSuccessPage, setShowSuccessPage] = useState(false);
+  // Under-18 view is Topics-only, but can also browse the physical-cards Shop
+  // (a physical product — no age concern). UGC stays gated.
+  const [minorTab, setMinorTab] = useState<'deck' | 'shop'>('deck');
   const [viewState, setViewState] = useState<ViewState>({ type: 'main' });
   const [focusedTopicId, setFocusedTopicId] = useState<string | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -290,6 +293,21 @@ function App() {
         >
           <Home className="w-4 h-4" /> Home
         </button>
+        {/* Deck / Shop toggle — the Shop sells the physical card game only. */}
+        <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 rounded-full p-0.5 text-sm font-medium">
+          <button
+            onClick={() => setMinorTab('deck')}
+            className={`px-3 py-1.5 rounded-full transition-colors ${minorTab === 'deck' ? 'bg-white dark:bg-gray-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-gray-300'}`}
+          >
+            Deck
+          </button>
+          <button
+            onClick={() => setMinorTab('shop')}
+            className={`px-3 py-1.5 rounded-full transition-colors ${minorTab === 'shop' ? 'bg-white dark:bg-gray-700 shadow-sm text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-gray-300'}`}
+          >
+            Shop
+          </button>
+        </div>
         <div className="flex items-center gap-1.5">
           <button
             onClick={switchToAdult}
@@ -312,11 +330,17 @@ function App() {
         className="focus:outline-none"
         style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' }}
       >
-        <TopicsView
-          readOnly
-          focusTopicId={focusedTopicId}
-          onFocusedTopicHandled={() => setFocusedTopicId(null)}
-        />
+        {minorTab === 'shop' ? (
+          <Suspense fallback={loadingFallback}>
+            <ShopPage />
+          </Suspense>
+        ) : (
+          <TopicsView
+            readOnly
+            focusTopicId={focusedTopicId}
+            onFocusedTopicHandled={() => setFocusedTopicId(null)}
+          />
+        )}
       </main>
       <SettingsModal
         isOpen={showSettings}

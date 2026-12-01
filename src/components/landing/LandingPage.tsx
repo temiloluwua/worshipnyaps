@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { openCardGameBuy } from '../../lib/cardGame';
 import { stripeProducts } from '../../stripe-config';
 
@@ -21,6 +21,8 @@ interface LandingPageProps {
 export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAccount, onLogin }: LandingPageProps) {
   const product = stripeProducts[0];
   const priceLabel = `CA$${(product?.price ?? 29.99).toFixed(2)}`;
+  // How-to-Play starts collapsed so the page stays light; the button expands it.
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
 
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -45,10 +47,10 @@ export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAc
           </div>
 
           <button
-            onClick={() => scrollTo('shop')}
+            onClick={join}
             className="inline-flex items-center gap-2 h-11 md:h-14 px-5 md:px-6 rounded-full bg-[#2650EB] text-white font-bold text-sm md:text-base hover:bg-[#1f43c9] transition-colors"
           >
-            Buy the deck <ArrowUpRight className="w-5 h-5" />
+            Join community <ArrowUpRight className="w-5 h-5" />
           </button>
         </div>
       </nav>
@@ -63,18 +65,12 @@ export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAc
             <p className="mt-6 text-[#182A53] font-medium text-xl md:text-[25px] md:leading-[34px] max-w-xl">
               A card deck that starts the conversation — and a community that keeps it going.
             </p>
-            <div className="mt-8 flex flex-col sm:flex-row gap-3">
+            <div className="mt-8">
               <button
                 onClick={() => scrollTo('shop')}
-                className="inline-flex items-center justify-between gap-3 h-14 px-6 rounded-full bg-[#2650EB] text-white font-bold hover:bg-[#1f43c9] transition-colors"
+                className="inline-flex items-center justify-between gap-3 h-14 px-7 rounded-full bg-[#2650EB] text-white font-bold hover:bg-[#1f43c9] transition-colors"
               >
-                Get the cards · {priceLabel} <ArrowUpRight className="w-5 h-5" />
-              </button>
-              <button
-                onClick={join}
-                className="inline-flex items-center justify-between gap-3 h-14 px-6 rounded-full border-[1.5px] border-[#2650EB] text-[#2650EB] font-bold hover:bg-[#2650EB]/5 transition-colors"
-              >
-                Join the community <ArrowUpRight className="w-5 h-5" />
+                Buy the card · {priceLabel} <ArrowUpRight className="w-5 h-5" />
               </button>
             </div>
             <p className="mt-6 text-sm font-medium text-[#5B6272]">70 cards &nbsp;/&nbsp; 3–20 people &nbsp;/&nbsp; Free app, too</p>
@@ -178,6 +174,114 @@ export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAc
         </div>
       </section>
 
+      {/* ---------- How to play / host a Yap ---------- */}
+      <section id="how-to-play" className="bg-[#F8F5EE] border-t border-[#DCDDD5]">
+        <div className="max-w-[1100px] mx-auto px-5 md:px-16 py-16 text-center">
+          <h2 className="font-logo text-[#182A53] leading-[1.1] text-[clamp(1.9rem,5vw,3rem)]">So, you want to host a Yap.</h2>
+          <p className="mt-4 text-[#5B6272] max-w-2xl mx-auto md:text-lg">
+            The same flow we use for in-person Yaps. Screenshot it or keep this open while you host.
+          </p>
+
+          {!showHowToPlay && (
+            <button
+              onClick={() => setShowHowToPlay(true)}
+              className="mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-full border border-[#C9CBBE] text-[#182A53] font-bold hover:bg-white transition-colors"
+            >
+              Learn how to host a Yap <ChevronRight className="w-5 h-5" />
+            </button>
+          )}
+
+          {showHowToPlay && (
+            <div className="mt-10 text-left space-y-6">
+              {/* Create a vibe — vertical timeline */}
+              <div className="rounded-3xl bg-white border border-[#E3E1D6] p-7 md:p-10">
+                <h3 className="font-logo text-[#182A53] text-2xl md:text-3xl mb-8">How to create a vibe</h3>
+                <div className="relative pl-6">
+                  <div className="absolute left-[11px] top-2 bottom-2 w-px bg-[#E2E0D4]" aria-hidden="true" />
+                  {[
+                    { title: 'Fellowship', body: 'Open time to connect and build relationships.' },
+                    { title: 'Communion', body: 'Share and eat food to build energy.' },
+                    { title: 'Worship', body: 'Focus on God, which unites us.' },
+                    { title: 'Prayer', body: 'Acknowledging God and conversing with Him.' },
+                    { title: 'Yap', body: 'Conversation between people, not a sermon in one direction.' },
+                    { title: 'Order and Freedom', body: 'Have a plan, but stay sensitive to the Holy Spirit and the people in the room.' },
+                  ].map((step) => (
+                    <div key={step.title} className="relative pl-6 pb-6 last:pb-0">
+                      <span className="absolute -left-[19px] top-1 w-5 h-5 rounded-full border-4 border-white bg-[#2650EB]" aria-hidden="true" />
+                      <div className="font-bold text-[#182A53] text-sm uppercase tracking-wider mb-1">{step.title}</div>
+                      <p className="text-[#5B6272] text-sm leading-relaxed">{step.body}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Roles */}
+              <div className="rounded-3xl bg-white border border-[#E3E1D6] p-7 md:p-10">
+                <h3 className="font-logo text-[#182A53] text-2xl md:text-3xl mb-8">Roles</h3>
+                <div className="grid md:grid-cols-2 gap-5">
+                  {[
+                    { label: 'Host', points: ['Welcome everyone and set a good atmosphere', 'Help coordinate food', 'Explain house rules and considerations'] },
+                    { label: 'Guest', points: ['Arrive on time', 'Bring food if possible', 'Serve others and help clean'] },
+                    { label: 'Worship Leader', points: ['Come early to practice', 'Pick 2–3 God-focused songs', 'Keep it simple', 'After worship, share a short word or verse'] },
+                    { label: 'Discussion Leader', points: ['Get the conversation going with an icebreaker', 'Help the group stay on topic', 'Use hand-raising to avoid interruptions'] },
+                  ].map((role) => (
+                    <div key={role.label} className="rounded-2xl border border-[#E3E1D6] p-5">
+                      <span className="inline-block px-3 py-1 rounded-full text-xs font-bold mb-3 bg-[#EAE8F5] text-[#2650EB]">{role.label}</span>
+                      <ul className="space-y-1.5">
+                        {role.points.map((p) => (
+                          <li key={p} className="flex items-start gap-2 text-sm text-[#182A53]/90 leading-relaxed">
+                            <span className="text-[#2650EB] mt-1.5 leading-none">•</span>
+                            <span>{p}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                {/* Good questions */}
+                <div className="rounded-3xl bg-white border border-[#E3E1D6] p-7 md:p-9">
+                  <h3 className="font-logo text-[#182A53] text-2xl mb-5">How to ask good questions</h3>
+                  <ul className="space-y-2.5">
+                    {[
+                      'Consider the challenges we face and the choices we can make.',
+                      'Find a relevant scripture and apply the principle.',
+                      "Don't expose sin — expose heart, intentions, and positions.",
+                      'Invite stories ("Tell me about a time when…").',
+                      'Flip it on its head and see the other side.',
+                      'Follow up: "Can you unpack that more?"',
+                      'Silence is okay.',
+                    ].map((q) => (
+                      <li key={q} className="flex items-start gap-2 text-sm text-[#182A53]/90 leading-relaxed">
+                        <span className="text-[#2650EB] mt-1.5 leading-none">•</span>
+                        <span>{q}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-[#5B6272] italic mt-5">In the gospels, Jesus spent a lot of time asking questions. Be like Jesus.</p>
+                </div>
+
+                {/* Icebreakers */}
+                <div className="rounded-3xl bg-[#2650EB] text-white p-7 md:p-9 flex flex-col">
+                  <h3 className="font-logo text-2xl mb-5">Ice breaker ideas</h3>
+                  <ul className="space-y-3 flex-1">
+                    {['What are you thankful for?', 'A testimony of what God has done this week?', 'Your favourite Bible verse?'].map((q) => (
+                      <li key={q} className="flex items-start gap-2 text-base leading-relaxed">
+                        <span className="mt-1.5 leading-none opacity-80">→</span>
+                        <span>{q}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-white/70 mt-5">Start with a fun question, then let the Yap follow.</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* ---------- Shop the cards ---------- */}
       <section id="shop" className="bg-[#F8F5EE]">
         <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-16 grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
@@ -234,22 +338,29 @@ export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAc
           <div className="order-1 lg:order-2">
             <h2 className="font-logo text-white leading-[1.08] text-[clamp(2.25rem,6vw,3.9rem)]">Your people. Beyond Sunday.</h2>
             <p className="mt-5 text-white/90 text-lg md:text-[19px] md:leading-[28px] max-w-xl">
-              The cards are just the beginning. Find your people and keep exploring faith together.
+              The cards are just the beginning. The free app is your community toolkit — find gatherings near you, host without the hassle, and keep the conversation going all week.
             </p>
 
             <div className="mt-8 border-t border-[#6F8BF2]">
               <button onClick={() => onViewEvents?.()} className="w-full text-left py-6 border-b border-[#6F8BF2] flex gap-4 group">
                 <span className="font-bold text-[#F9D865]">01</span>
                 <span>
-                  <span className="block font-bold text-xl md:text-[22px] group-hover:underline">Find your next gathering</span>
-                  <span className="block mt-1 text-white/85">Discover Bible studies and events, or host your own.</span>
+                  <span className="block font-bold text-xl md:text-[22px] group-hover:underline">Find events in your city</span>
+                  <span className="block mt-1 text-white/85">Discover Bible studies, worship nights, and meetups happening near you.</span>
+                </span>
+              </button>
+              <button onClick={() => onViewEvents?.()} className="w-full text-left py-6 border-b border-[#6F8BF2] flex gap-4 group">
+                <span className="font-bold text-[#F9D865]">02</span>
+                <span>
+                  <span className="block font-bold text-xl md:text-[22px] group-hover:underline">Host without the hassle</span>
+                  <span className="block mt-1 text-white/85">RSVPs, roles, food, announcements, and a group chat — all in one place.</span>
                 </span>
               </button>
               <button onClick={() => (onViewCommunity ?? onEnter)()} className="w-full text-left py-6 flex gap-4 group">
-                <span className="font-bold text-[#F9D865]">02</span>
+                <span className="font-bold text-[#F9D865]">03</span>
                 <span>
                   <span className="block font-bold text-xl md:text-[22px] group-hover:underline">Keep the conversation going</span>
-                  <span className="block mt-1 text-white/85">Share a prayer, a testimony, or a question in the app.</span>
+                  <span className="block mt-1 text-white/85">Share a prayer, a testimony, or a question with the community.</span>
                 </span>
               </button>
             </div>
