@@ -1,17 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import {
-  ArrowRight, Sun, Moon,
-  ChevronRight, Star,
-  BookOpen, Users, MessageSquare,
-  User as UserIcon, Spade, ClipboardList, ShoppingBag,
-  Instagram, Youtube, Layers, MapPin,
-} from 'lucide-react';
-import { useTheme } from '../../hooks/useTheme';
-import { Logo } from '../ui/Logo';
-import { T } from '../ui/T';
-import { supabase } from '../../lib/supabase';
-import { BuyCardGameModal } from '../shop/BuyCardGameModal';
-import { Capacitor } from '@capacitor/core';
+import React from 'react';
+import { ArrowUpRight } from 'lucide-react';
+import { openCardGameBuy } from '../../lib/cardGame';
+import { stripeProducts } from '../../stripe-config';
 
 interface LandingPageProps {
   onEnter: () => void;
@@ -25,567 +15,304 @@ interface LandingPageProps {
   onLogin?: () => void;
 }
 
-interface Topic {
-  id: string;
-  title: string;
-  category: string;
-  bible_verse?: string;
-  tags: string[];
-  content?: string;
-  users?: { name?: string; city?: string };
-}
+// Card-game-forward brand landing page (matches the Figma). Mobile-first: every
+// section reflows to a single column on phones and approximates the 1440px
+// desktop design at md+. Drives two actions: buy the deck, join the community.
+export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAccount, onLogin }: LandingPageProps) {
+  const product = stripeProducts[0];
+  const priceLabel = `CA$${(product?.price ?? 29.99).toFixed(2)}`;
 
-// ---------- Static content ----------
-
-const WHO_FOR = [
-  { icon: ClipboardList, title: 'Pastors & small group leads', body: "Spin up a group for your church or ministry in seconds — one hub for chat, announcements, and events. Not a spreadsheet.", cta: 'Set up your church' },
-  { icon: BookOpen, title: 'Bible study seekers', body: 'Looking for a study group, prayer circle, or worship night near you.' },
-  { icon: UserIcon, title: 'Hosts & leaders', body: 'Make leading less lonely. Delegate roles, coordinate RSVPs, keep everyone in one chat.' },
-  { icon: MessageSquare, title: 'Faith conversation starters', body: 'Tired of impersonal apps. Ready to ask real questions grounded in scripture.' },
-];
-
-// ---------- Component ----------
-
-export function LandingPage({ onEnter, onPreOrder, onViewEvents, onViewTopics, onViewCommunity, onViewGroups, onViewTopicOfDay, onCreateAccount, onLogin }: LandingPageProps) {
-  const { isDark, toggleTheme } = useTheme();
-  // How-to-Play starts collapsed so the page leads with the app, not the
-  // physical card game. The hero "How to Play" button expands it.
-  const [showHowToPlay, setShowHowToPlay] = useState(false);
-
-  // Canonical Topic of the Day — one server-side source (get_topic_of_the_day)
-  // so the home page and the in-app feed always show the exact same topic.
-  const [canonicalTotd, setCanonicalTotd] = useState<Topic | null>(null);
-  useEffect(() => {
-    supabase.rpc('get_topic_of_the_day').then(({ data }) => {
-      if (data) setCanonicalTotd(data as Topic);
-    });
-  }, []);
-
-  const todayTopic = canonicalTotd;
-  const todaysTopicPeek = (canonicalTotd?.title || '').slice(0, 60);
-
-  const openTodayTopic = () => {
-    if (canonicalTotd?.id && onViewTopicOfDay) onViewTopicOfDay(canonicalTotd.id);
-    else (onViewTopics ?? onEnter)();
+  const scrollTo = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-
-  const isNativeApp = Capacitor.isNativePlatform();
-  // In the native app, the primary CTA drops the user straight into the feed
-  // (no forced login) , sign-in is prompted later only when they take an
-  // action that needs an account. On the website the CTA still routes to
-  // account creation. This avoids an App Store 5.1.1 login-wall rejection and
-  // lets people see value before committing.
-  const goToApp = isNativeApp
-    ? (onViewTopics ?? onEnter)
-    : (onCreateAccount ?? onEnter);
-  // The top-right nav CTA frames the whole app as opening the digital deck:
-  // it drops the visitor straight into the card feed (the Topics "deck"),
-  // where sign-in is only prompted when they take an action that needs it.
-  const navCtaAction = onViewTopics ?? onLogin ?? onCreateAccount ?? onEnter;
-  // "Buy the card game" opens a region chooser (Amazon ships to Canada only;
-  // international orders go to Stripe). Shared with the in-app Shop card.
-  const [showBuyModal, setShowBuyModal] = useState(false);
-  const openCardGameCheckout = () => setShowBuyModal(true);
-
-  // Scroll-reveal: fade/slide each `.reveal` section in as it enters view.
-  useEffect(() => {
-    const els = Array.from(document.querySelectorAll('.reveal')) as HTMLElement[];
-    if (!('IntersectionObserver' in window)) {
-      els.forEach((el) => el.classList.add('is-visible'));
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add('is-visible');
-            io.unobserve(e.target);
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -8% 0px' }
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, []);
+  const join = () => (onCreateAccount ?? onEnter)();
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F8FAFC] transition-colors font-sans">
-      {/* Theme toggle floats, keeps existing behavior */}
-      <button
-        onClick={toggleTheme}
-        aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
-        className="fixed bottom-6 right-6 p-3 rounded-full bg-white/90 dark:bg-[#1E293B]/90 backdrop-blur-sm shadow-lg hover:shadow-xl transition-all z-30 border border-black/10"
-      >
-        {isDark ? <Sun className="w-5 h-5 text-blue-500" /> : <Moon className="w-5 h-5 text-[#64748B]" />}
-      </button>
-
-      {/* 1. Nav bar */}
-      <nav
-        className="sticky top-0 z-20 bg-[#F8FAFC]/85 dark:bg-[#0F172A]/85 backdrop-blur-md border-b border-black/10 dark:border-white/10"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
-      >
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-          <button onClick={onEnter} className="flex items-center gap-3 group text-left">
-            <Logo size="sm" />
-            <div className="leading-tight">
-              <span className="block font-logo font-bold text-lg tracking-tight group-hover:text-[#2563eb] transition-colors">Worship N Yaps</span>
-              <span className="block text-[11px] text-[#64748B] dark:text-[#94A3B8] font-medium"><T>Bible Study Community</T></span>
-            </div>
+    <div className="font-dm bg-[#F8F5EE] text-[#182A53]">
+      {/* ---------- Nav ---------- */}
+      <nav className="sticky top-0 z-30 bg-[#F8F5EE]/95 backdrop-blur border-b border-[#DCDDD5]">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-16 h-20 md:h-24 flex items-center justify-between gap-4">
+          <button onClick={onEnter} className="flex items-center gap-3 shrink-0" aria-label="Worship n Yaps home">
+            <span className="w-11 h-11 md:w-[52px] md:h-[52px] rounded-xl bg-[#2650EB] flex items-center justify-center text-white font-logo text-lg">WnY</span>
+            <span className="font-logo text-[#2650EB] text-lg md:text-[23px] hidden sm:inline">worship n yaps</span>
           </button>
 
-          <div className="hidden md:flex items-center gap-1">
-            <button
-              onClick={() => (onViewTopics ?? onEnter)()}
-              className="px-3 py-2 rounded-lg text-sm font-medium text-[#64748B] hover:text-[#2563eb] hover:bg-[#EFF6FF] dark:hover:bg-white/5 transition-colors"
-            >
-              <T>Topics</T>
-            </button>
-            <button
-              onClick={() => (onViewEvents ?? onEnter)()}
-              className="px-3 py-2 rounded-lg text-sm font-medium text-[#64748B] hover:text-[#2563eb] hover:bg-[#EFF6FF] dark:hover:bg-white/5 transition-colors"
-            >
-              <T>Events</T>
-            </button>
-            <button
-              onClick={openCardGameCheckout}
-              className="px-3 py-2 rounded-lg text-sm font-medium text-[#64748B] hover:text-[#2563eb] hover:bg-[#EFF6FF] dark:hover:bg-white/5 transition-colors"
-            >
-              <T>Shop</T>
-            </button>
+          <div className="hidden md:flex items-center gap-8 text-[15px] font-medium text-[#182A53]">
+            <button onClick={() => scrollTo('deck')} className="hover:text-[#2650EB] transition-colors">The cards</button>
+            <button onClick={() => scrollTo('how')} className="hover:text-[#2650EB] transition-colors">How it works</button>
+            <button onClick={() => scrollTo('community')} className="hover:text-[#2650EB] transition-colors">Community</button>
+            <button onClick={() => onLogin?.()} className="hover:text-[#2650EB] transition-colors">Sign in</button>
           </div>
 
           <button
-            onClick={navCtaAction}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2563eb] text-white text-sm font-semibold shadow-sm hover:bg-[#1d4ed8] transition-colors"
+            onClick={() => scrollTo('shop')}
+            className="inline-flex items-center gap-2 h-11 md:h-14 px-5 md:px-6 rounded-full bg-[#2650EB] text-white font-bold text-sm md:text-base hover:bg-[#1f43c9] transition-colors"
           >
-            <Spade className="w-4 h-4" />
-            <T>Play Deck</T>
+            Buy the deck <ArrowUpRight className="w-5 h-5" />
           </button>
         </div>
       </nav>
 
-      {/* 2. Hero — the live Topic-of-the-Day card standing on its own, gently
-          floating. No band, so the "Want the physical cards?" CTA sits higher. */}
-      <section>
-        <div className="max-w-5xl mx-auto px-6 pt-6 pb-10 text-center">
-          {/* Live Topic of the Day, framed as a phone. */}
-          <div className="flex justify-center">
-            <div className="animate-float w-[300px] max-w-full rounded-[2rem] bg-white shadow-2xl ring-1 ring-black/5 overflow-hidden">
-              <div className="px-4 pt-4 pb-5 text-left">
-                <div className="flex items-center justify-center gap-2 mb-3">
-                  <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-                  <span className="font-logo font-bold text-[#2650eb]"><T>Topic of the Day</T></span>
-                  <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-                </div>
-                <button
-                  type="button"
-                  onClick={openTodayTopic}
-                  className="block w-full text-left rounded-2xl border border-gray-200 p-4 hover:shadow-md transition-shadow"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600">
-                      <Star className="w-3 h-3 fill-amber-500" /> {todayTopic?.category || 'Lifestyle'}
-                    </span>
-                    <MessageSquare className="w-4 h-4 text-gray-300" />
-                  </div>
-                  <h3 className="font-logo font-bold text-lg text-[#2650eb] leading-snug mb-2">
-                    {todayTopic?.title || 'Discipline over motivation: How to shift?'}
-                  </h3>
-                  <p className="text-xs italic text-gray-500 border-l-2 border-amber-300 pl-2 mb-3">
-                    {todayTopic?.bible_verse?.split(';')[0] || '1 Corinthians 9:27'}
-                  </p>
-                  <p className="text-sm text-gray-600 line-clamp-3 mb-4">
-                    {todayTopic?.content || 'What spiritual habit do you neglect when unmotivated? How can you build a non-negotiable routine?'}
-                  </p>
-                  <span className="flex items-center justify-center gap-1 w-full py-2.5 rounded-xl bg-[#2650eb] text-white text-sm font-semibold">
-                    <T>Join Discussion</T> <ArrowRight className="w-4 h-4" />
-                  </span>
-                </button>
-                <p className="text-center text-[11px] text-gray-400 mt-3"><T>This topic changes daily at midnight UTC</T></p>
-              </div>
+      {/* ---------- Hero ---------- */}
+      <header className="bg-[#F8F5EE]">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-12 md:py-14 grid lg:grid-cols-2 gap-12 items-center">
+          <div>
+            <h1 className="font-logo text-[#2650EB] leading-[1.05] text-[clamp(2.75rem,8vw,5rem)]">
+              Less small talk. More soul talk.
+            </h1>
+            <p className="mt-6 text-[#182A53] font-medium text-xl md:text-[25px] md:leading-[34px] max-w-xl">
+              A card deck that starts the conversation — and a community that keeps it going.
+            </p>
+            <div className="mt-8 flex flex-col sm:flex-row gap-3">
+              <button
+                onClick={() => scrollTo('shop')}
+                className="inline-flex items-center justify-between gap-3 h-14 px-6 rounded-full bg-[#2650EB] text-white font-bold hover:bg-[#1f43c9] transition-colors"
+              >
+                Get the cards · {priceLabel} <ArrowUpRight className="w-5 h-5" />
+              </button>
+              <button
+                onClick={join}
+                className="inline-flex items-center justify-between gap-3 h-14 px-6 rounded-full border-[1.5px] border-[#2650EB] text-[#2650EB] font-bold hover:bg-[#2650EB]/5 transition-colors"
+              >
+                Join the community <ArrowUpRight className="w-5 h-5" />
+              </button>
             </div>
+            <p className="mt-6 text-sm font-medium text-[#5B6272]">70 cards &nbsp;/&nbsp; 3–20 people &nbsp;/&nbsp; Free app, too</p>
           </div>
 
+          {/* Photo collage */}
+          <div className="relative h-[380px] sm:h-[440px] lg:h-[560px] mt-4 lg:mt-0">
+            <div className="absolute right-0 top-4 w-[78%] h-[72%] rounded-[26px] bg-[#DCD7EF] rotate-[4deg]" />
+            <img
+              src="/shop/card-game-groups.jpg"
+              alt="A Worship N Yaps gathering"
+              className="absolute right-[2%] top-0 w-[74%] h-[70%] object-cover rounded-[26px] rotate-[4deg] shadow-lg"
+              loading="eager"
+            />
+            <div className="absolute left-0 bottom-0 w-[46%] bg-white rounded-2xl shadow-[0_12px_28px_rgba(20,26,51,0.14)] -rotate-[7deg] p-2.5">
+              <img src="/shop/card-game-main.jpg" alt="Worship n Yaps card game" className="w-full rounded-lg object-cover aspect-square" />
+              <div className="text-[9px] md:text-[10px] font-bold tracking-wide text-[#2650EB] mt-2 mb-1 text-center">ONE DECK. SO MANY GOOD YAPS.</div>
+            </div>
+            <div className="absolute right-[6%] bottom-[2%] w-24 h-24 md:w-32 md:h-32 rounded-full bg-[#F9D865] rotate-[8deg] flex items-center justify-center text-center">
+              <span className="font-logo text-[#182A53] text-base md:text-xl leading-tight px-2">70 cards. Deeper yaps.</span>
+            </div>
+          </div>
         </div>
-      </section>
+      </header>
 
-      {/* The 3 boxes + an invite to buy the deck (kept tight so "Want the
-          physical cards?" lands high / above the fold). */}
-      <section className="reveal max-w-5xl mx-auto px-6 py-10 text-center">
-        {/* Physical card deck — lead with the deck, above the launchpad tiles. */}
-        <div className="mb-12">
-          <h3 className="font-logo font-bold text-xl sm:text-2xl text-[#0F172A] dark:text-white mb-3"><T>Want the physical cards?</T></h3>
-          <button
-            onClick={openCardGameCheckout}
-            className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-amber-400 text-[#0F172A] font-semibold shadow-md hover:bg-amber-500 transition-all hover:translate-y-[-1px]"
-          >
-            <ShoppingBag className="w-5 h-5" />
-            <span><T>Buy here</T></span>
-          </button>
-        </div>
-
-        {/* Launchpad — jump straight into the main areas (mirrors the app tabs). */}
-        <div className="grid grid-cols-3 gap-3 max-w-2xl mx-auto">
+      {/* ---------- At a glance ---------- */}
+      <section className="bg-[#2650EB] text-white">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-7 grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-8 text-center sm:text-left">
           {[
-            { label: 'Topics', sub: todaysTopicPeek || 'Swipe discussion cards', Icon: Layers, onClick: () => (onViewTopics ?? onEnter)(), tone: 'text-blue-600 dark:text-blue-400' },
-            { label: 'Events', sub: 'Find or host a gathering', Icon: MapPin, onClick: () => (onViewEvents ?? onEnter)(), tone: 'text-teal-600 dark:text-teal-400' },
-            { label: 'Community', sub: 'Meet other believers', Icon: Users, onClick: () => (onViewCommunity ?? onEnter)(), tone: 'text-amber-600 dark:text-amber-400' },
-          ].map((tile) => (
-            <button
-              key={tile.label}
-              onClick={tile.onClick}
-              className="group text-left p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-black/10 dark:border-white/10 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all"
-            >
-              <tile.Icon className={`w-6 h-6 mb-2 ${tile.tone}`} />
-              <p className="font-semibold text-sm text-[#0F172A] dark:text-white">{tile.label}</p>
-              <p className="text-xs text-[#64748B] dark:text-[#94A3B8] line-clamp-2 mt-0.5">{tile.sub}</p>
-            </button>
+            { n: '70', label: 'thoughtfully crafted cards' },
+            { n: '3 topics', label: 'faith, relationships & lifestyle' },
+            { n: 'One community', label: 'Calgary, Canada. Everywhere else too.' },
+          ].map((s) => (
+            <div key={s.n} className="sm:flex sm:items-baseline sm:gap-3">
+              <div className="font-logo text-2xl md:text-[27px]">{s.n}</div>
+              <div className="text-sm text-white/90">{s.label}</div>
+            </div>
           ))}
         </div>
       </section>
 
-      {/* 6. Topics, real DB data */}
-      <section className="reveal bg-[#EFF6FF] dark:bg-[#1E293B]">
-        <div className="max-w-6xl mx-auto px-6 py-20">
-          <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-[#2563eb] mb-3"><T>Global Groupchat</T></p>
-          <h2 className="font-logo font-bold text-3xl md:text-4xl leading-tight mb-6 max-w-3xl">
-            <T>No one of us sees the whole picture.</T>
-          </h2>
-          <p className="text-[#64748B] dark:text-[#CBD5E1] max-w-2xl mb-4 leading-relaxed">
-            <T>We're all searching for the same truth. None of us sees the whole picture from where we're standing. A believer in Lagos sees what someone in Calgary can't. A new Christian asks the question the ten year veteran forgot to ask. The fuller view comes from each other.</T>
-          </p>
-          <p className="text-[#64748B] dark:text-[#CBD5E1] max-w-2xl mb-12 leading-relaxed">
-            <T>No algorithm. No engagement bait. Just real questions and reflections from believers wrestling with the same things you are, anywhere on the map.</T>
-          </p>
+      {/* ---------- How it works ---------- */}
+      <section id="how" className="bg-[#F8F5EE]">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-16">
+          <div className="grid lg:grid-cols-2 gap-6 lg:items-end mb-12">
+            <h2 className="font-logo text-[#182A53] leading-[1.1] text-[clamp(2rem,5vw,3.2rem)]">Less pressure. More connection.</h2>
+            <p className="text-[#5B6272] text-lg md:text-xl md:leading-[30px] max-w-lg">
+              No need to have all the answers — just a little curiosity and your people.
+            </p>
+          </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="grid md:grid-cols-3 gap-10 md:gap-8">
             {[
-              { key: 'prayer_point', emoji: '🙏', label: 'Prayer Point',  blurb: 'Share what you need prayer for.' },
-              { key: 'testimony',    emoji: '✨', label: 'Testimony',     blurb: 'What God is doing in your life.' },
-              { key: 'bible_study',  emoji: '📖', label: 'Bible Study',   blurb: 'Scripture you’re wrestling with.' },
-              { key: 'question',     emoji: '❓', label: 'Question',      blurb: 'Ask the community anything.' },
-              { key: 'general',      emoji: '💬', label: 'General',       blurb: 'Anything on your mind.' },
-              { key: 'meme',         emoji: '😂', label: 'Meme',          blurb: 'Share a clean, funny faith meme.' },
-            ].map((cat) => (
-              <button
-                key={cat.key}
-                onClick={() => {
-                  // Persist the chosen community sub-tab so TopicsView's
-                  // mount effect can pick it up. Use onViewTopics (not raw
-                  // onEnter) so the bottom-nav tab is forced to 'topics' ,                   // otherwise an existing active tab like Messages stops
-                  // TopicsView from mounting and the signal is lost.
-                  try { sessionStorage.setItem('wny_initial_community_sub', cat.key); } catch { /* ignore */ }
-                  (onViewTopics ?? onEnter)();
-                }}
-                className="text-left bg-white dark:bg-[#1E293B] rounded-2xl p-5 border border-black/10 dark:border-white/10 shadow-sm hover:shadow-md transition-all hover:translate-y-[-2px] flex flex-col gap-2"
-              >
-                <span className="text-3xl" aria-hidden="true">{cat.emoji}</span>
-                <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] text-sm"><T>{cat.label}</T></span>
-                <span className="text-[12px] text-[#64748B] dark:text-[#94A3B8] leading-snug"><T>{cat.blurb}</T></span>
-                <span className="text-[11px] text-[#2563eb] mt-1 flex items-center gap-1">
-                  <MessageSquare className="w-3 h-3" />
-                  See {cat.label.toLowerCase()}s
+              { n: '01', title: 'Gather your people', body: 'A few friends, your small group, or the family. Made for groups of 3–20.' },
+              { n: '02', title: 'Draw a card. Open up.', body: 'Start with the question, explore the Bible references, then keep the conversation going.' },
+              { n: '03', title: 'Keep growing together', body: 'Take the conversation beyond the table. Find gatherings and community in the app.' },
+            ].map((s) => (
+              <div key={s.n} className="border-t border-[#CDCEC6] pt-6">
+                <div className="flex items-baseline gap-4">
+                  <span className="font-logo text-[#2650EB] text-4xl">{s.n}</span>
+                  <h3 className="font-bold text-xl md:text-[23px] text-[#182A53]">{s.title}</h3>
+                </div>
+                <p className="mt-4 text-[#5B6272] md:leading-[24px]">{s.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Inside the deck ---------- */}
+      <section id="deck" className="bg-[#EAE8F5]">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-16">
+          <h2 className="font-logo text-[#182A53] leading-[1.1] text-[clamp(2rem,5.5vw,3.4rem)]">Big questions. Honest answers.</h2>
+          <p className="mt-4 text-[#5B6272] text-lg md:text-[19px]">Faith, relationships, and real life — a conversation for every table.</p>
+
+          <div className="mt-10 grid md:grid-cols-3 gap-6 md:gap-8">
+            <DeckCard
+              category="FAITH"
+              question="How to be the light of the world?"
+              verse="Matthew 5:14–16"
+              followup="How can we be the light of Christ to others?"
+              rotate="md:rotate-2"
+            />
+            <DeckCard
+              category="RELATIONSHIPS"
+              question="Am I the drama? Taking accountability.."
+              verse="Matthew 7:3–5"
+              followup="Who can call you out?"
+              variant="blue"
+              rotate="md:-rotate-1"
+            />
+            <DeckCard
+              category="LIFESTYLE"
+              question="How to honor your parents as an adult?"
+              verse="Ephesians 6:2"
+              followup="Is it high trust or low trust?"
+              rotate="md:rotate-2"
+            />
+          </div>
+
+        </div>
+      </section>
+
+      {/* ---------- Shop the cards ---------- */}
+      <section id="shop" className="bg-[#F8F5EE]">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-16 grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+          <div className="bg-white rounded-[26px] p-5 md:p-9">
+            <img src="/shop/card-game-main.jpg" alt="Original Worship n Yaps card game" className="w-full rounded-2xl object-cover aspect-square" />
+            <div className="text-[11px] font-bold tracking-wide text-[#2650EB] mt-5">70 CARDS &nbsp;/&nbsp; FAITH, RELATIONSHIPS &amp; LIFESTYLE</div>
+          </div>
+
+          <div>
+            <h2 className="font-logo text-[#182A53] leading-[1.1] text-[clamp(2rem,5vw,3.2rem)]">Good yaps. In a little blue box.</h2>
+            <h3 className="mt-6 font-bold text-xl md:text-[23px] text-[#182A53]">Worship n Yaps Card Game</h3>
+            <p className="mt-2 text-[#5B6272] text-base md:text-lg md:leading-[27px] max-w-xl">
+              For Bible studies, small groups, family devotions, and anyone who loves a good conversation.
+            </p>
+            <div className="mt-6 flex items-baseline gap-3 flex-wrap">
+              <span className="font-bold text-[#182A53] text-3xl md:text-[35px]">{priceLabel}</span>
+              <span className="text-sm text-[#5B6272]">+ shipping at checkout</span>
+            </div>
+            <div className="my-6 h-px bg-[#D5D6CD]" />
+            <div className="text-[15px] font-medium text-[#182A53]">70 discussion cards &nbsp;·&nbsp; Groups of 3–20 &nbsp;·&nbsp; Free app</div>
+
+            <button
+              onClick={() => openCardGameBuy('canada')}
+              className="mt-6 w-full inline-flex items-center justify-between gap-3 h-[58px] px-6 rounded-full bg-[#2650EB] text-white font-bold hover:bg-[#1f43c9] transition-colors"
+            >
+              Order on Amazon.ca <ArrowUpRight className="w-6 h-6" />
+            </button>
+            <button
+              onClick={() => openCardGameBuy('intl')}
+              className="mt-5 inline-flex items-center gap-1 font-bold text-[#2650EB] underline hover:no-underline"
+            >
+              Outside Canada? Buy with Stripe <ArrowUpRight className="w-4 h-4" />
+            </button>
+            <p className="mt-5 text-sm text-[#5B6272] md:leading-[22px] max-w-xl">
+              Ships across Canada &amp; worldwide. Purchases support missionaries and ministries.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Find your community ---------- */}
+      <section id="community" className="bg-[#2650EB] text-white">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-16 grid lg:grid-cols-2 gap-12 items-center">
+          {/* Collage */}
+          <div className="relative h-[420px] sm:h-[480px] order-2 lg:order-1">
+            <div className="absolute left-2 top-6 w-[82%] h-[88%] rounded-[26px] bg-[#1C43CF] -rotate-[3deg]" />
+            <img src="/shop/card-game-groups.jpg" alt="Friends opening up around the cards" className="absolute left-0 top-4 w-[58%] h-[78%] object-cover rounded-[22px] shadow-lg" />
+            <img src="/shop/card-game-play-anywhere.jpg" alt="Yaps out in the world" className="absolute right-[4%] bottom-0 w-[54%] h-[66%] object-cover rounded-[22px] rotate-[5deg] shadow-lg" />
+            <div className="absolute left-[12%] bottom-[2%] bg-[#F9D865] rounded-lg -rotate-[4deg] px-5 py-3">
+              <span className="font-logo text-[#182A53] text-lg md:text-xl">There's a seat for you.</span>
+            </div>
+          </div>
+
+          <div className="order-1 lg:order-2">
+            <h2 className="font-logo text-white leading-[1.08] text-[clamp(2.25rem,6vw,3.9rem)]">Your people. Beyond Sunday.</h2>
+            <p className="mt-5 text-white/90 text-lg md:text-[19px] md:leading-[28px] max-w-xl">
+              The cards are just the beginning. Find your people and keep exploring faith together.
+            </p>
+
+            <div className="mt-8 border-t border-[#6F8BF2]">
+              <button onClick={() => onViewEvents?.()} className="w-full text-left py-6 border-b border-[#6F8BF2] flex gap-4 group">
+                <span className="font-bold text-[#F9D865]">01</span>
+                <span>
+                  <span className="block font-bold text-xl md:text-[22px] group-hover:underline">Find your next gathering</span>
+                  <span className="block mt-1 text-white/85">Discover Bible studies and events, or host your own.</span>
                 </span>
               </button>
-            ))}
-          </div>
-
-          <div className="text-center mt-10">
-            <button
-              onClick={() => (onViewTopics ?? onEnter)()}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#0F172A] dark:bg-[#F8FAFC] text-[#F8FAFC] dark:text-[#0F172A] text-sm font-semibold hover:opacity-90 transition-opacity"
-            >
-              <T>See the full feed</T>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 6.5 How to Play, pulled from the WnY card-game instruction sheets */}
-      <section id="how-to-play" className="reveal max-w-6xl mx-auto px-6 py-20 scroll-mt-16">
-        <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-[#2563eb] mb-3 text-center"><T>How to Play</T></p>
-        <h2 className="font-logo font-bold text-2xl sm:text-4xl md:text-5xl leading-tight text-center mb-4">
-          <T>So, you want to host a Yap.</T>
-        </h2>
-        <p className="text-center text-[#64748B] dark:text-[#CBD5E1] max-w-2xl mx-auto mb-8 leading-relaxed">
-          <T>Here's the same flow we use for the in-person Yaps. Print it, screenshot it, or just keep this page open while you host.</T>
-        </p>
-
-        {/* Collapsed by default so the home leads with the app, not the deck. */}
-        {!showHowToPlay && (
-          <div className="text-center mb-4">
-            <button
-              onClick={() => setShowHowToPlay(true)}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-black/15 dark:border-white/20 text-[#0F172A] dark:text-[#F8FAFC] font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-            >
-              <T>Learn how to host a Yap</T>
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
-        )}
-
-        {showHowToPlay && (<>
-        {/* Create a vibe, vertical timeline */}
-        <div className="rounded-3xl bg-white dark:bg-[#1E293B] border border-black/10 dark:border-white/10 p-7 md:p-10 mb-8 shadow-sm">
-          <h3 className="font-logo font-bold text-2xl md:text-3xl mb-8"><T>How to create a vibe</T></h3>
-          <div className="relative pl-6">
-            <div className="absolute left-[11px] top-2 bottom-2 w-px bg-[#E2E8F0] dark:bg-white/15" aria-hidden="true" />
-            {[
-              { dot: '#2563eb', title: 'Fellowship',        body: 'Open time to connect and build relationships.' },
-              { dot: '#2563eb', title: 'Communion',         body: 'Share and eat food to build energy.' },
-              { dot: '#2563eb', title: 'Worship',           body: 'Focus on God, which unites us.' },
-              { dot: '#2563eb', title: 'Prayer',            body: 'Acknowledging God and conversing with Him.' },
-              { dot: '#2563eb', title: 'Yap',               body: 'Conversation between people, not a sermon in one direction.' },
-              { dot: '#2563eb', title: 'Order and Freedom', body: 'Have a plan but be sensitive to the Holy Spirit and the people in the room.' },
-            ].map((step) => (
-              <div key={step.title} className="relative pl-6 pb-6 last:pb-0">
-                <span
-                  className="absolute -left-[19px] top-1 w-5 h-5 rounded-full border-4 border-white dark:border-[#1E293B]"
-                  style={{ backgroundColor: step.dot }}
-                  aria-hidden="true"
-                />
-                <div className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] text-sm uppercase tracking-wider mb-1">
-                  <T>{step.title}</T>
-                </div>
-                <p className="text-[#64748B] dark:text-[#CBD5E1] text-sm leading-relaxed"><T>{step.body}</T></p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Roles */}
-        <div className="rounded-3xl bg-white dark:bg-[#1E293B] border border-black/10 dark:border-white/10 p-7 md:p-10 mb-8 shadow-sm">
-          <h3 className="font-logo font-bold text-2xl md:text-3xl mb-8"><T>Roles</T></h3>
-          <div className="grid md:grid-cols-2 gap-5">
-            {[
-              {
-                label: 'Host',
-                pill: 'bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-gray-200',
-                points: [
-                  'Welcome everyone and create a good atmosphere',
-                  'Help coordinate food',
-                  'Explain house rules and considerations',
-                ],
-              },
-              {
-                label: 'Guest',
-                pill: 'bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-gray-200',
-                points: [
-                  'Arrive on time',
-                  'Bring food if possible',
-                  'Serve others and help clean',
-                ],
-              },
-              {
-                label: 'Worship Leader',
-                pill: 'bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-gray-200',
-                points: [
-                  'Come early to practice',
-                  'Pick 2 to 3 God focused songs',
-                  'Keep it simple',
-                  'After worship, share a short word or Bible verse',
-                ],
-              },
-              {
-                label: 'Discussion Leader',
-                pill: 'bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-gray-200',
-                points: [
-                  'Get the conversation going, maybe an icebreaker to start',
-                  'Help the group stay on topic',
-                  'Use hand-raising to avoid interruptions',
-                ],
-              },
-            ].map((role) => (
-              <div
-                key={role.label}
-                className="rounded-2xl border border-black/10 dark:border-white/10 p-5"
-              >
-                <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold mb-3 ${role.pill}`}>
-                  <T>{role.label}</T>
+              <button onClick={() => (onViewCommunity ?? onEnter)()} className="w-full text-left py-6 flex gap-4 group">
+                <span className="font-bold text-[#F9D865]">02</span>
+                <span>
+                  <span className="block font-bold text-xl md:text-[22px] group-hover:underline">Keep the conversation going</span>
+                  <span className="block mt-1 text-white/85">Share a prayer, a testimony, or a question in the app.</span>
                 </span>
-                <ul className="space-y-1.5">
-                  {role.points.map((p) => (
-                    <li key={p} className="flex items-start gap-2 text-sm text-[#0F172A]/85 dark:text-[#F8FAFC]/85 leading-relaxed">
-                      <span className="text-[#2563eb] mt-1.5 leading-none">•</span>
-                      <span><T>{p}</T></span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
+              </button>
+            </div>
 
-        <div className="grid md:grid-cols-2 gap-8">
-          {/* How to ask good questions */}
-          <div className="rounded-3xl bg-white dark:bg-[#1E293B] border border-black/10 dark:border-white/10 p-7 md:p-9 shadow-sm">
-            <h3 className="font-logo font-bold text-2xl mb-5"><T>How to ask good questions</T></h3>
-            <ul className="space-y-2.5">
-              {[
-                'Consider what challenges we face and what choices we can make.',
-                'Try to find a relevant scripture and apply the principle.',
-                "Don't expose sin, expose heart, intentions, and positions.",
-                'Invite stories (e.g. "Tell me about a time when…").',
-                'Flip it on its head and see the other side.',
-                'Follow up with "Can you unpack that more?" or "What makes you say that?"',
-                'Silence is okay.',
-              ].map((q) => (
-                <li key={q} className="flex items-start gap-2 text-sm text-[#0F172A]/85 dark:text-[#F8FAFC]/85 leading-relaxed">
-                  <span className="text-[#2563eb] mt-1.5 leading-none">•</span>
-                  <span><T>{q}</T></span>
-                </li>
-              ))}
-            </ul>
-            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] italic mt-5">
-              <T>In the gospels, Jesus spent a lot of time asking and answering questions. Be like Jesus.</T>
-            </p>
-          </div>
-
-          {/* Icebreaker ideas */}
-          <div className="rounded-3xl bg-[#2563eb] text-white p-7 md:p-9 shadow-sm flex flex-col">
-            <h3 className="font-logo font-bold text-2xl mb-5"><T>Ice breaker ideas</T></h3>
-            <ul className="space-y-3 flex-1">
-              {[
-                'What are you thankful for?',
-                'A testimony of what God has done this week?',
-                'Your favourite Bible verse?',
-              ].map((q) => (
-                <li key={q} className="flex items-start gap-2 text-base leading-relaxed">
-                  <span className="mt-1.5 leading-none opacity-80">→</span>
-                  <span><T>{q}</T></span>
-                </li>
-              ))}
-            </ul>
-            <p className="text-xs text-white/70 mt-5">
-              <T>Start a conversation with a fun question, Then let the Yap follow.</T>
-            </p>
-          </div>
-        </div>
-        </>)}
-      </section>
-
-      {/* 8. Who it's for, dark */}
-      <section className="reveal bg-[#0F172A] text-[#F8FAFC]">
-        <div className="max-w-6xl mx-auto px-6 py-20">
-          <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-[#2563eb] mb-3"><T>Who It's For</T></p>
-          <h2 className="font-logo font-bold text-3xl md:text-4xl leading-tight mb-12 max-w-3xl">
-            <T>Built for people who show up</T>
-          </h2>
-
-          <div className="grid sm:grid-cols-2 gap-5">
-            {WHO_FOR.map(({ icon: Icon, title, body, cta }) => {
-              // The leader card (has a cta) drops pastors/small-group leads
-              // straight into the group-creation hub — the one place to set up
-              // chat + events for their church.
-              const content = (
-                <>
-                  <div className="w-11 h-11 rounded-xl bg-[#2563eb]/20 text-[#2563eb] flex items-center justify-center mb-4">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-logo font-bold text-xl mb-2"><T>{title}</T></h3>
-                  <p className="text-sm text-[#CBD5E1] leading-relaxed"><T>{body}</T></p>
-                  {cta && (
-                    <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#2563eb]">
-                      <T>{cta}</T> <ArrowRight className="w-4 h-4" />
-                    </span>
-                  )}
-                </>
-              );
-              return cta ? (
-                <button
-                  key={title}
-                  onClick={() => (onViewGroups ?? onEnter)()}
-                  className="text-left rounded-2xl bg-[#2563eb]/10 border border-[#2563eb]/40 p-7 hover:bg-[#2563eb]/20 hover:border-[#2563eb]/60 transition-colors"
-                >
-                  {content}
-                </button>
-              ) : (
-                <div key={title} className="rounded-2xl bg-white/5 border border-white/10 p-7">
-                  {content}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* 9. Final CTA, "Get the Deck" zone */}
-      <section id="get-the-deck" className="reveal max-w-6xl mx-auto px-6 py-20 scroll-mt-16">
-        <div className="rounded-3xl bg-[#2563eb] text-white p-10 md:p-16 text-center shadow-xl">
-          <div className="text-5xl mb-5">🃏</div>
-          <h2 className="font-logo font-bold text-3xl md:text-4xl leading-tight mb-5">
-            <T>Ready to play?</T>
-          </h2>
-          <p className="max-w-2xl mx-auto text-white/90 leading-relaxed mb-9">
-            <T>{isNativeApp
-              ? "You're in. Find a gathering, start one, or just ask the question you have been holding onto."
-              : 'Download Worship N Yaps. Find a gathering, start one, or just ask the question you have been holding onto.'}</T>
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <button
-              onClick={goToApp}
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#2563eb] font-semibold shadow-md hover:bg-white/90 transition-colors"
+              onClick={join}
+              className="mt-8 inline-flex items-center justify-between gap-3 h-[58px] px-6 rounded-full bg-[#F8F5EE] text-[#2650EB] font-bold hover:bg-white transition-colors"
             >
-              <Spade className="w-5 h-5" />
-              <span><T>Play online</T></span>
+              Join the community <ArrowUpRight className="w-6 h-6" />
             </button>
-            <button
-              onClick={openCardGameCheckout}
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full border border-white/40 text-white font-semibold hover:bg-white/10 transition-colors"
-            >
-              <ShoppingBag className="w-5 h-5" />
-              <span><T>Buy the deck</T></span>
-            </button>
+            <p className="mt-5 text-sm text-white/90">Free to join. Come as you are.</p>
           </div>
         </div>
       </section>
 
-      {/* 10. Footer */}
-      <footer className="border-t border-black/10 dark:border-white/10">
-        <div className="max-w-6xl mx-auto px-6 py-10 flex flex-col md:flex-row items-center justify-between gap-6 text-sm">
-          <div className="flex items-center gap-3">
-            <Logo size="sm" />
-            <span className="font-logo font-bold">Worship N Yaps</span>
+      {/* ---------- Footer ---------- */}
+      <footer className="bg-[#F8F5EE] border-t border-[#DCDDD5]">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[#5B6272]">
+          <div className="flex items-center gap-2 font-logo text-[#2650EB]">
+            <span className="w-8 h-8 rounded-lg bg-[#2650EB] flex items-center justify-center text-white text-xs">WnY</span>
+            worship n yaps
           </div>
-          <p className="text-[#64748B] dark:text-[#94A3B8] text-center text-xs">
-            <T>Because community is more than just Sunday. · Calgary, Canada · Everywhere else too.</T>
-          </p>
-          <div className="flex items-center gap-5 text-[#64748B] dark:text-[#CBD5E1]">
-            <a href="/privacy.html" className="hover:text-[#2563eb]"><T>Privacy</T></a>
-            <a href="/terms.html" className="hover:text-[#2563eb]"><T>Terms</T></a>
-            <a href="/child-safety.html" className="hover:text-[#2563eb]"><T>Child Safety</T></a>
-            <a href="/support.html" className="hover:text-[#2563eb]"><T>Contact</T></a>
-            {/* Update these hrefs to the real channel URLs. */}
-            <a
-              href="https://www.instagram.com/worshipnyaps"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Worship N Yaps on Instagram"
-              className="hover:text-[#2563eb]"
-            >
-              <Instagram className="w-5 h-5" />
-            </a>
-            <a
-              href="https://www.youtube.com/@worshipnyaps"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Worship N Yaps on YouTube"
-              className="hover:text-[#2563eb]"
-            >
-              <Youtube className="w-5 h-5" />
-            </a>
+          <div className="flex items-center gap-5">
+            <a href="/terms.html" className="hover:text-[#2650EB]">Terms</a>
+            <a href="/privacy.html" className="hover:text-[#2650EB]">Privacy</a>
+            <a href="/support.html" className="hover:text-[#2650EB]">Support</a>
+            <button onClick={onEnter} className="font-bold text-[#2650EB]">Open the app</button>
           </div>
         </div>
       </footer>
+    </div>
+  );
+}
 
-      {(onViewEvents) && (
-        // Hidden helper, keeps the prop interface stable for callers that pass it.
-        <span hidden onClick={onViewEvents} />
-      )}
-
-      <BuyCardGameModal isOpen={showBuyModal} onClose={() => setShowBuyModal(false)} />
+// A single "taste of the deck" card. `blue` variant inverts the colors for the
+// middle (RELATIONSHIPS) card; `rotate` is a desktop-only md: rotate class.
+function DeckCard({
+  category, question, verse, followup, variant, rotate,
+}: {
+  category: string;
+  question: string;
+  verse: string;
+  followup: string;
+  variant?: 'blue';
+  rotate?: string;
+}) {
+  const dark = variant === 'blue';
+  return (
+    <div
+      className={`rounded-[20px] p-6 md:p-7 shadow-[0_7px_15px_rgba(31,31,77,0.06)] ${rotate || ''} ${
+        dark ? 'bg-[#2650EB]' : 'bg-white'
+      }`}
+    >
+      <div className="flex items-center justify-between">
+        <span className={`text-[11px] font-bold tracking-wide ${dark ? 'text-[#E3E8FF]' : 'text-[#2650EB]'}`}>{category}</span>
+        <span className={`font-logo text-[15px] ${dark ? 'text-[#E3E8FF]' : 'text-[#2650EB]'}`}>WnY</span>
+      </div>
+      <h3 className={`mt-5 text-2xl md:text-[30px] md:leading-[37px] font-medium ${dark ? 'text-white' : 'text-[#182A53]'}`}>{question}</h3>
+      <div className={`my-5 h-px ${dark ? 'bg-[#6482F3]' : 'bg-[#DEDFDB]'}`} />
+      <div className={`text-[10px] font-bold tracking-wide ${dark ? 'text-[#E3E8FF]' : 'text-[#2650EB]'}`}>EXPLORE THE WORD</div>
+      <div className={`mt-1 text-[17px] font-medium ${dark ? 'text-white' : 'text-[#182A53]'}`}>{verse}</div>
+      <div className={`mt-6 text-[10px] font-bold tracking-wide ${dark ? 'text-[#E3E8FF]' : 'text-[#2650EB]'}`}>KEEP THE CONVERSATION GOING</div>
+      <div className={`mt-1 text-[17px] ${dark ? 'text-white' : 'text-[#182A53]'}`}>{followup}</div>
     </div>
   );
 }

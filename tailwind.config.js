@@ -10,6 +10,8 @@ export default {
       fontFamily: {
         sans: ['Quicksand', 'sans-serif'],
         logo: ['Fredoka One', 'sans-serif'],
+        // Used by the card-game landing page to match the Figma.
+        dm: ['DM Sans', 'sans-serif'],
       },
       colors: {
         blue: {
