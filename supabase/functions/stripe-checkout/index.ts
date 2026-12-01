@@ -41,7 +41,11 @@ Deno.serve(async (req) => {
       return corsResponse({ error: 'Method not allowed' }, 405);
     }
 
-    const { price_id, success_url, cancel_url, mode, line_items, customer_email } = await req.json();
+    const { price_id, success_url, cancel_url, mode, line_items, customer_email, metadata } = await req.json();
+
+    // Event tickets are for in-person gatherings, so they don't collect a
+    // shipping address the way physical merch does.
+    const isEventTicket = metadata && metadata.kind === 'event_ticket';
 
     const hasLineItems = line_items && Array.isArray(line_items) && line_items.length > 0;
     const hasPriceId = price_id && typeof price_id === 'string';
@@ -111,13 +115,22 @@ Deno.serve(async (req) => {
       success_url,
       cancel_url,
       billing_address_collection: 'auto',
-      shipping_address_collection: checkoutMode === 'payment' ? {
+      shipping_address_collection: checkoutMode === 'payment' && !isEventTicket ? {
         allowed_countries: ['US', 'CA'],
       } : undefined,
       phone_number_collection: {
         enabled: true,
       },
     };
+
+    // Forward caller metadata (e.g. { kind: 'event_ticket', event_id, user_id })
+    // onto both the session and the payment intent so the webhook can act on it.
+    if (metadata && typeof metadata === 'object') {
+      sessionConfig.metadata = metadata;
+      if (checkoutMode === 'payment') {
+        sessionConfig.payment_intent_data = { metadata };
+      }
+    }
 
     if (hasLineItems) {
       sessionConfig.line_items = line_items;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, MapPin, Search, Users } from 'lucide-react';
+import { Layers, MapPin, Search, Users, ShoppingBag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 export type TabType = 'topics' | 'locations' | 'network' | 'shop' | 'search' | 'messages' | 'notifications';
@@ -27,6 +27,8 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
     { id: 'locations' as const, nameKey: 'nav.events', icon: MapPin },
     // Community holds the DM Messages tab now, so it carries the unread badge.
     { id: 'network' as const, nameKey: 'nav.community', icon: Users, badge: unreadMessages },
+    // Shop gives the card game a permanent home — it previously had no nav entry.
+    { id: 'shop' as const, nameKey: 'nav.shop', icon: ShoppingBag },
   ];
 
   return (

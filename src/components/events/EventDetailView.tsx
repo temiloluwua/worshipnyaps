@@ -25,6 +25,9 @@ import { CoHostManager } from './CoHostManager';
 import { EventAnnouncements } from './EventAnnouncements';
 import { formatTime12h, formatDateShort } from '../../lib/eventFormat';
 import { shareIcs } from '../../lib/icsExport';
+import { refundEventTicket, cancelEventWithRefunds } from '../../lib/stripe';
+import { formatPrice, isPaidEvent, acceptsContribution, requiresPayment, minPriceCents } from '../../lib/eventPricing';
+import { EventPayModal } from './EventPayModal';
 import { mapLinkFor } from '../../lib/mapLink';
 import { eventShareUrl } from '../../lib/openExternal';
 import { TeamBoard } from './TeamBoard';
@@ -135,6 +138,11 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
   const [repeatUntil, setRepeatUntil] = useState('');
   const [repeating, setRepeating] = useState(false);
   const [showRsvpDisclaimer, setShowRsvpDisclaimer] = useState(false);
+  // Pay-what-you-want modal: 'ticket' (required) or 'contribution' (optional).
+  const [payKind, setPayKind] = useState<'ticket' | 'contribution' | null>(null);
+  // Whether the current user has actually paid for this event (ticket or
+  // contribution) — drives the refund-on-cancel path for both modes.
+  const [userPaid, setUserPaid] = useState(false);
   // Guest RSVP (never-signed-in visitor with the link). Persisted per event so
   // the unlocked location survives reloads.
   const [guestRsvp, setGuestRsvp] = useState<{
@@ -255,6 +263,53 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
     if (!user || !event || (!isRsvped && !isHost)) return;
     fetchEventConversation(event);
   }, [user, event, isRsvped, isHost]);
+
+  // Returning from Stripe Checkout for a paid ticket. The webhook confirms the
+  // seat a beat after payment, so poll RSVP status a few times before giving up.
+  const ticketReturnHandled = useRef(false);
+  useEffect(() => {
+    if (ticketReturnHandled.current || !user) return;
+    const params = new URLSearchParams(window.location.search);
+    const ticket = params.get('ticket');
+    if (!ticket) return;
+    ticketReturnHandled.current = true;
+
+    // Strip the query flag so a refresh doesn't re-trigger this.
+    params.delete('ticket');
+    const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ''}`;
+    window.history.replaceState({}, '', clean);
+
+    if (ticket === 'cancelled') {
+      toast('Checkout cancelled — you haven’t been charged.', { icon: 'ℹ️' });
+      return;
+    }
+    if (ticket !== 'success') return;
+
+    toast.success('Payment received — confirming your spot…');
+    let tries = 0;
+    const poll = async () => {
+      tries += 1;
+      await checkRsvpStatus();
+      await fetchAttendeeCount(eventId);
+      const { data } = await supabase
+        .from('event_attendees')
+        .select('status')
+        .eq('event_id', eventId)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (data?.status === 'registered' || data?.status === 'waitlisted') {
+        toast.success(data.status === 'waitlisted'
+          ? "You're paid and on the waitlist — we'll confirm when a seat opens."
+          : "You're all set — see you there! 🎉");
+        return;
+      }
+      if (tries < 5) setTimeout(poll, 2000);
+    };
+    poll();
+    // Runs once per mount (guarded by ticketReturnHandled); intentionally not
+    // re-firing when the polled helpers change identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, eventId]);
 
   useEffect(() => {
     if (chatChannel) {
@@ -622,7 +677,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
     try {
       const { data, error } = await supabase
         .from('event_attendees')
-        .select('status')
+        .select('status, payment_status')
         .eq('event_id', eventId)
         .eq('user_id', user.id)
         .in('status', ['registered', 'waitlisted'])
@@ -631,6 +686,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
       if (error) throw error;
       setIsRsvped(data?.status === 'registered');
       setIsWaitlisted(data?.status === 'waitlisted');
+      setUserPaid(data?.payment_status === 'paid');
     } catch (error) {
       console.error('Error checking RSVP status:', error);
     }
@@ -894,6 +950,14 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
       return;
     }
 
+    // Required paid event: open the amount picker (pay-what-you-want above the
+    // minimum). The webhook confirms the seat on payment. People already holding
+    // a seat skip this (e.g. re-opening the page).
+    if (event && requiresPayment(event) && !isRsvped && !isWaitlisted) {
+      setPayKind('ticket');
+      return;
+    }
+
     try {
       // For private events visited via an invite link, the RLS INSERT
       // policy blocks the upsert (the user can't "see" the event yet),
@@ -940,6 +1004,30 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
   const handleCancelRSVP = async () => {
     if (!user) {
       toast.error('Please sign in to update RSVP');
+      return;
+    }
+
+    // Paid (ticket OR optional contribution) → refund the amount through Stripe
+    // (the edge function also releases the seat + marks it refunded). Fees aren't
+    // refunded. Keys on whether THEY paid, so it covers both payment modes.
+    if (event && userPaid && isRsvped) {
+      if (!window.confirm('Cancel and refund? Your payment will be refunded (service & processing fees are non-refundable).')) {
+        return;
+      }
+      try {
+        const { refunded_cents } = await refundEventTicket(eventId);
+        setIsRsvped(false);
+        setIsWaitlisted(false);
+        setUserPaid(false);
+        setActiveTab('details');
+        await fetchAttendeeCount(eventId);
+        toast.success(refunded_cents > 0
+          ? `Cancelled — ${formatPrice(refunded_cents, event.currency)} refunded.`
+          : 'Cancelled.');
+      } catch (error: any) {
+        console.error('Error refunding:', error);
+        toast.error(error.message || 'Failed to cancel');
+      }
       return;
     }
 
@@ -1027,17 +1115,24 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
   const cancelEvent = async () => {
     if (!event || !(isHost || canEditEvent)) return;
     setCancellingEvent(true);
+    const paid = isPaidEvent(event);
     try {
-      // Return the row so we can confirm the update actually applied (an RLS
-      // block would otherwise update 0 rows with no error).
-      const { data: updated, error } = await supabase
-        .from('events')
-        .update({ status: 'cancelled', updated_at: new Date().toISOString() })
-        .eq('id', event.id)
-        .select('id')
-        .maybeSingle();
-      if (error) throw error;
-      if (!updated) throw new Error("You don't have permission to cancel this event.");
+      if (paid) {
+        // Refund every ticket-holder, then the edge function marks the event
+        // cancelled (toasts a refund summary).
+        await refundAllIfPaid();
+      } else {
+        // Return the row so we can confirm the update actually applied (an RLS
+        // block would otherwise update 0 rows with no error).
+        const { data: updated, error } = await supabase
+          .from('events')
+          .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+          .eq('id', event.id)
+          .select('id')
+          .maybeSingle();
+        if (error) throw error;
+        if (!updated) throw new Error("You don't have permission to cancel this event.");
+      }
 
       // Notifying attendees is best-effort — a failure here (e.g. a missing
       // notification type) must NOT make the cancel look like it failed, since
@@ -1064,7 +1159,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
         console.warn('Cancel notification failed (event still cancelled):', notifyErr);
       }
 
-      toast.success('Event cancelled');
+      if (!paid) toast.success('Event cancelled');
       setShowCancelConfirm(false);
       onBack();
     } catch (err: any) {
@@ -1074,13 +1169,30 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
     }
   };
 
+  // Paid events refund all attendees and get marked cancelled (kept for records)
+  // instead of being hard-deleted. Returns true if it handled the paid path.
+  const refundAllIfPaid = async (): Promise<boolean> => {
+    if (!event || !isPaidEvent(event)) return false;
+    const { refunded_count, refunded_cents, failed } = await cancelEventWithRefunds(event.id);
+    if (failed > 0) {
+      toast.error(`Event cancelled, but ${failed} refund${failed === 1 ? '' : 's'} failed — check Stripe.`);
+    } else {
+      toast.success(refunded_count > 0
+        ? `Event cancelled — refunded ${formatPrice(refunded_cents, event.currency)} to ${refunded_count} ${refunded_count === 1 ? 'person' : 'people'}.`
+        : 'Event cancelled.');
+    }
+    return true;
+  };
+
   const deleteEventAsAdmin = async () => {
     if (!event || !isAdmin) return;
     setAdminDeleting(true);
     try {
-      const { error } = await supabase.from('events').delete().eq('id', event.id);
-      if (error) throw error;
-      toast.success('Event deleted');
+      if (!(await refundAllIfPaid())) {
+        const { error } = await supabase.from('events').delete().eq('id', event.id);
+        if (error) throw error;
+        toast.success('Event deleted');
+      }
       setShowAdminDeleteConfirm(false);
       onBack();
     } catch (err: any) {
@@ -1094,9 +1206,11 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
     if (!event || !isHost) return;
     setHostDeleting(true);
     try {
-      const { error } = await supabase.from('events').delete().eq('id', event.id);
-      if (error) throw error;
-      toast.success('Event deleted');
+      if (!(await refundAllIfPaid())) {
+        const { error } = await supabase.from('events').delete().eq('id', event.id);
+        if (error) throw error;
+        toast.success('Event deleted');
+      }
       setShowHostDeleteConfirm(false);
       onBack();
     } catch (err: any) {
@@ -1847,44 +1961,100 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
             // Viewers never see the headcount or capacity — only whether the
             // event is full, so they can choose to join the waitlist.
             const isFull = (event.capacity || 0) > 0 && attendeeCount >= (event.capacity || 0);
+            const paid = isPaidEvent(event);
+            const contrib = acceptsContribution(event);
+            const minC = minPriceCents(event);
+            const priceLabel = formatPrice(minC, event.currency);
             // Hosts can turn off guest RSVPs (allow_guest_rsvp). When off, a
             // signed-out viewer must create an account first — so prompt sign-in
             // instead of opening the guest form that the backend would reject.
-            const guestsBlocked = isGuest && event.allow_guest_rsvp === false;
+            // Paid events also require an account (guests can't be ticketed).
+            const guestsBlocked = isGuest && (event.allow_guest_rsvp === false || paid);
+            // Paid events don't waitlist — once full they're simply sold out, so
+            // nobody pays for a seat they might not get.
+            const soldOut = paid && isFull;
             return (
               <>
-                {isFull && (
+                {isFull && !paid && (
                   <p className="mb-2 text-sm text-center text-gray-500 dark:text-gray-400">
                     This event is full — join the waitlist and we'll notify you if a spot opens.
                   </p>
                 )}
+                {soldOut && (
+                  <p className="mb-2 text-sm text-center text-gray-500 dark:text-gray-400">
+                    This event is sold out.
+                  </p>
+                )}
                 {guestsBlocked && (
                   <p className="mb-2 text-sm text-center text-gray-500 dark:text-gray-400">
-                    The host asks that you sign in to RSVP for this event.
+                    {paid ? 'Sign in to buy a ticket for this event.' : 'The host asks that you sign in to RSVP for this event.'}
                   </p>
                 )}
                 <button
+                  disabled={soldOut}
                   onClick={() =>
-                    guestsBlocked
-                      ? onRequireAuth?.()
-                      : isGuest
-                        ? setShowGuestRsvp(true)
-                        : setShowRsvpDisclaimer(true)
+                    soldOut
+                      ? undefined
+                      : guestsBlocked
+                        ? onRequireAuth?.()
+                        : isGuest
+                          ? setShowGuestRsvp(true)
+                          : setShowRsvpDisclaimer(true)
                   }
-                  className="w-full py-4 rounded-lg font-semibold text-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+                  className={`w-full py-4 rounded-lg font-semibold text-lg transition-colors ${
+                    soldOut
+                      ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                      : 'bg-blue-600 text-white hover:bg-blue-700'
+                  }`}
                 >
-                  {guestsBlocked ? 'Sign in to RSVP' : isFull ? 'Join the waitlist' : t('events.rsvpNow')}
+                  {soldOut
+                    ? 'Sold out'
+                    : guestsBlocked
+                      ? (paid ? 'Sign in to buy ticket' : 'Sign in to RSVP')
+                      : isFull
+                        ? 'Join the waitlist'
+                        : paid
+                          ? `Buy ticket · from ${priceLabel}`
+                          : t('events.rsvpNow')}
                 </button>
+                {paid && !soldOut && !guestsBlocked && (
+                  <p className="mt-2 text-xs text-center text-gray-500 dark:text-gray-400">
+                    Pay what you want, from {priceLabel}. Service &amp; processing fees added at checkout.
+                  </p>
+                )}
+                {/* Optional events: RSVP is free (button above) and contributing
+                    is a separate, voluntary step. */}
+                {contrib && !guestsBlocked && !isGuest && (
+                  <button
+                    type="button"
+                    onClick={() => setPayKind('contribution')}
+                    className="mt-3 w-full py-3 rounded-lg font-semibold border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+                  >
+                    Contribute · suggested {priceLabel}
+                  </button>
+                )}
               </>
             );
           })()}
+
+          {/* Already attending an optional event and haven't paid yet → let them
+              contribute. (Required events are always paid before they get here.) */}
+          {isRsvped && !isHost && acceptsContribution(event) && !userPaid && (
+            <button
+              type="button"
+              onClick={() => setPayKind('contribution')}
+              className="w-full mb-3 py-3 rounded-lg font-semibold border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+            >
+              Contribute · suggested {formatPrice(minPriceCents(event), event.currency)}
+            </button>
+          )}
 
           {(isRsvped || isWaitlisted) && !isHost && (
             <button
               onClick={handleCancelRSVP}
               className="w-full py-4 rounded-lg font-semibold text-lg bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
             >
-              {isWaitlisted ? 'Leave waitlist' : t('events.notGoing')}
+              {userPaid ? 'Cancel & refund' : isWaitlisted ? 'Leave waitlist' : t('events.notGoing')}
             </button>
           )}
 
@@ -2251,7 +2421,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
               <div className="flex-1">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white">Cancel this event?</h3>
                 <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-                  Everyone who RSVP'd will be notified that "{event.title}" was cancelled. This can't be undone.
+                  Everyone who RSVP'd will be notified that "{event.title}" was cancelled.
+                  {isPaidEvent(event) ? ' All ticket-holders will be refunded their ticket price.' : ''} This can't be undone.
                 </p>
               </div>
             </div>
@@ -2317,13 +2488,24 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
                 <Trash2 className="w-5 h-5 text-red-600 dark:text-red-400" />
               </div>
               <div className="flex-1">
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Delete this event?</h3>
-                <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-                  "{event.title}" will be permanently removed — all RSVPs, chat, and photos will be gone. This can't be undone.
-                </p>
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
-                  If you want to keep a record but stop new RSVPs, use Cancel Event instead.
-                </p>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                  {isPaidEvent(event) ? 'Cancel & refund this event?' : 'Delete this event?'}
+                </h3>
+                {isPaidEvent(event) ? (
+                  <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+                    Everyone who bought a ticket for "{event.title}" will be refunded their ticket price, and the event
+                    will be cancelled. This can't be undone.
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+                      "{event.title}" will be permanently removed — all RSVPs, chat, and photos will be gone. This can't be undone.
+                    </p>
+                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
+                      If you want to keep a record but stop new RSVPs, use Cancel Event instead.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
             <div className="flex gap-2">
@@ -2339,11 +2521,24 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({ eventId, onBac
                 disabled={hostDeleting}
                 className="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 disabled:opacity-50"
               >
-                {hostDeleting ? 'Deleting...' : 'Delete event'}
+                {hostDeleting
+                  ? (isPaidEvent(event) ? 'Refunding...' : 'Deleting...')
+                  : (isPaidEvent(event) ? 'Cancel & refund all' : 'Delete event')}
               </button>
             </div>
           </div>
         </div>
+      )}
+
+      {payKind && event && (
+        <EventPayModal
+          isOpen={!!payKind}
+          onClose={() => setPayKind(null)}
+          eventId={event.id}
+          kind={payKind}
+          minCents={minPriceCents(event)}
+          currency={event.currency}
+        />
       )}
 
       {showPostponeModal && event && (

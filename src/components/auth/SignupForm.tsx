@@ -193,6 +193,32 @@ export function SignupForm({ onSuccess, onSwitchToLogin }: SignupFormProps) {
           </div>
         </div>
 
+        {/* Social-first: the one-tap paths (Apple/Google/Phone) sit up top so
+            most people never touch the email form. The Terms/EULA gate lives
+            here too, so it's affirmatively agreed before ANY account path
+            (Apple Guideline 1.2 — see [[project_appstore_ugc_moderation]]). */}
+        <label className="flex items-start gap-2.5 text-xs text-gray-600 dark:text-gray-400 leading-relaxed cursor-pointer mb-4">
+          <input
+            type="checkbox"
+            checked={agreedToTerms}
+            onChange={(e) => setAgreedToTerms(e.target.checked)}
+            className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500"
+          />
+          <span>
+            I am 18 or older and agree to the{' '}
+            <a href="/terms.html" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">Terms of Service</a>,{' '}
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">Privacy Policy</a>, and Community Guidelines.
+            I understand there is <span className="font-semibold">zero tolerance for objectionable content or abusive behavior</span>.
+          </span>
+        </label>
+
+        <SocialAuthButtons onSuccess={onSuccess} mode="signup" beforeAuth={ensureAgreed} />
+
+        <div className="relative my-6">
+          <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200 dark:border-gray-700" /></div>
+          <div className="relative flex justify-center"><span className="px-3 bg-white dark:bg-gray-800 text-xs text-gray-400">or sign up with email</span></div>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-5">
           {step === 'credentials' ? (
             <>
@@ -364,29 +390,7 @@ export function SignupForm({ onSuccess, onSwitchToLogin }: SignupFormProps) {
               </div>
             </>
           )}
-
-          <label className="flex items-start gap-2.5 text-xs text-gray-600 dark:text-gray-400 leading-relaxed cursor-pointer">
-            <input
-              type="checkbox"
-              checked={agreedToTerms}
-              onChange={(e) => setAgreedToTerms(e.target.checked)}
-              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500"
-            />
-            <span>
-              I am 18 or older and agree to the{' '}
-              <a href="/terms.html" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">Terms of Service</a>,{' '}
-              <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">Privacy Policy</a>, and Community Guidelines.
-              I understand there is <span className="font-semibold">zero tolerance for objectionable content or abusive behavior</span>.
-            </span>
-          </label>
         </form>
-
-        {/* Social auth is always visible so users always have a path that
-            doesn't require typing a password — picking Google/Apple/Phone
-            bypasses the profile-collection step too. */}
-        <div className="mt-6">
-          <SocialAuthButtons onSuccess={onSuccess} mode="signup" beforeAuth={ensureAgreed} />
-        </div>
 
         <div className="mt-5 text-center">
           <p className="text-sm text-gray-500 dark:text-gray-400">

@@ -1,9 +1,17 @@
 import React from 'react';
 import { Store, ShoppingBag } from 'lucide-react';
 import { ProductCard } from './ProductCard';
+import { CardGameShowcase } from './CardGameShowcase';
 import { stripeProducts } from '../../stripe-config';
 
+// The card game is the flagship product, so it gets the full showcase layout
+// (gallery + description). Any additional products fall back to the compact grid.
+const CARD_GAME_ID = 'prod_TuSrRQBMPVuSGo';
+
 export function ShopPage() {
+  const cardGame = stripeProducts.find((p) => p.id === CARD_GAME_ID);
+  const otherProducts = stripeProducts.filter((p) => p.id !== CARD_GAME_ID);
+
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
       <div className="text-center mb-10">
@@ -16,14 +24,22 @@ export function ShopPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {stripeProducts.map((product) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-          />
-        ))}
-      </div>
+      {cardGame && (
+        <div className="mb-10">
+          <CardGameShowcase product={cardGame} />
+        </div>
+      )}
+
+      {otherProducts.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {otherProducts.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+            />
+          ))}
+        </div>
+      )}
 
       {stripeProducts.length === 0 && (
         <div className="text-center py-16 px-6 max-w-md mx-auto">

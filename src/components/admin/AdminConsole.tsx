@@ -1,14 +1,33 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ShieldAlert, FileText, UserCheck, Check, X, Loader2, ArrowLeft, AlertTriangle, UserCog, Ban } from 'lucide-react';
+import { ShieldAlert, FileText, UserCheck, Check, X, Loader2, ArrowLeft, AlertTriangle, UserCog, Ban, DollarSign, ChevronDown, ChevronRight } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../hooks/useAuth';
+import { formatPrice } from '../../lib/eventPricing';
 import toast from 'react-hot-toast';
 
 interface AdminConsoleProps {
   onClose: () => void;
 }
 
-type ConsoleTab = 'reports' | 'topics' | 'moderators';
+type ConsoleTab = 'reports' | 'topics' | 'moderators' | 'payouts';
+
+interface PayoutRow {
+  host_id: string;
+  host_name: string;
+  host_email: string;
+  tickets_paid: number;
+  gross_cents: number;
+  settled_cents: number;
+  owed_cents: number;
+}
+
+interface PayoutEventRow {
+  event_id: string;
+  title: string;
+  event_date: string;
+  tickets: number;
+  gross_cents: number;
+}
 
 interface ReportRow {
   id: string;
@@ -49,6 +68,9 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onClose }) => {
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [topicRequests, setTopicRequests] = useState<TopicRequestRow[]>([]);
   const [staff, setStaff] = useState<StaffRow[]>([]);
+  const [payouts, setPayouts] = useState<PayoutRow[]>([]);
+  const [expandedHost, setExpandedHost] = useState<string | null>(null);
+  const [hostEvents, setHostEvents] = useState<Record<string, PayoutEventRow[]>>({});
   const [search, setSearch] = useState('');
   const [searchResults, setSearchResults] = useState<StaffRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -109,11 +131,72 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onClose }) => {
     }
   }, []);
 
+  const loadPayouts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_host_payouts');
+      if (error) throw error;
+      setPayouts((data || []) as PayoutRow[]);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to load payouts');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Lazily fetch (and cache) the per-event breakdown when a host row is expanded.
+  const toggleHostEvents = async (hostId: string) => {
+    if (expandedHost === hostId) {
+      setExpandedHost(null);
+      return;
+    }
+    setExpandedHost(hostId);
+    if (!hostEvents[hostId]) {
+      const { data, error } = await supabase.rpc('admin_host_payout_events', { p_host_id: hostId });
+      if (error) {
+        toast.error(error.message || 'Failed to load events');
+        return;
+      }
+      setHostEvents(prev => ({ ...prev, [hostId]: (data || []) as PayoutEventRow[] }));
+    }
+  };
+
+  const recordPayout = async (row: PayoutRow) => {
+    const suggested = (row.owed_cents / 100).toFixed(2);
+    const input = window.prompt(
+      `Record a payout to ${row.host_name}.\nAmount paid (CAD):`,
+      suggested
+    );
+    if (input === null) return; // cancelled
+    const amountCents = Math.round(parseFloat(input) * 100);
+    if (!amountCents || amountCents <= 0) {
+      toast.error('Enter a positive amount');
+      return;
+    }
+    const note = window.prompt('Note (optional, e.g. "Interac e-transfer"):', '') ?? '';
+    setActingId(row.host_id);
+    try {
+      const { error } = await supabase.rpc('admin_record_host_payout', {
+        p_host_id: row.host_id,
+        p_amount_cents: amountCents,
+        p_note: note,
+      });
+      if (error) throw error;
+      toast.success(`Recorded ${formatPrice(amountCents)} to ${row.host_name}`);
+      await loadPayouts();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to record payout');
+    } finally {
+      setActingId(null);
+    }
+  };
+
   useEffect(() => {
     if (tab === 'reports') loadReports();
     if (tab === 'topics') loadTopicRequests();
     if (tab === 'moderators') loadStaff();
-  }, [tab, loadReports, loadTopicRequests, loadStaff]);
+    if (tab === 'payouts') loadPayouts();
+  }, [tab, loadReports, loadTopicRequests, loadStaff, loadPayouts]);
 
   // Live search for promoting users (admin only)
   useEffect(() => {
@@ -297,6 +380,9 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onClose }) => {
           <TabBtn current={tab} value="topics" label="Topic requests" icon={<FileText className="w-3.5 h-3.5" />} onClick={setTab} />
           {isAdmin && (
             <TabBtn current={tab} value="moderators" label="Moderators" icon={<UserCog className="w-3.5 h-3.5" />} onClick={setTab} />
+          )}
+          {isAdmin && (
+            <TabBtn current={tab} value="payouts" label="Payouts" icon={<DollarSign className="w-3.5 h-3.5" />} onClick={setTab} />
           )}
         </div>
       </div>
@@ -505,6 +591,74 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onClose }) => {
               </div>
             )}
           </div>
+        ) : tab === 'payouts' && isAdmin ? (
+          payouts.length === 0 ? (
+            <EmptyState icon={<DollarSign className="w-8 h-8" />} title="No paid tickets yet" body="When people buy tickets to paid events, each host's balance owed shows up here." />
+          ) : (
+            <div className="space-y-3">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Hosts receive the full ticket price. All ticket money lands in your Stripe account —
+                pay each host their balance, then tap “Record payout” to clear it.
+              </p>
+              {payouts.map(row => {
+                const expanded = expandedHost === row.host_id;
+                const events = hostEvents[row.host_id] || [];
+                return (
+                  <div key={row.host_id} className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    <div className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-gray-900 dark:text-white truncate">{row.host_name}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{row.host_email}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            {row.tickets_paid} ticket{row.tickets_paid === 1 ? '' : 's'} · {formatPrice(row.gross_cents)} collected · {formatPrice(row.settled_cents)} paid
+                          </p>
+                        </div>
+                        <div className="text-right flex-shrink-0">
+                          <p className="text-[11px] uppercase tracking-wide text-gray-400">Owed</p>
+                          <p className={`text-lg font-bold ${row.owed_cents > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}`}>
+                            {formatPrice(row.owed_cents)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 mt-3">
+                        <button
+                          onClick={() => toggleHostEvents(row.host_id)}
+                          className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700"
+                        >
+                          {expanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                          Events
+                        </button>
+                        <button
+                          onClick={() => recordPayout(row)}
+                          disabled={actingId === row.host_id || row.owed_cents <= 0}
+                          className="flex-1 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded hover:bg-emerald-700 disabled:opacity-50 flex items-center justify-center gap-1"
+                        >
+                          <DollarSign className="w-3.5 h-3.5" /> Record payout
+                        </button>
+                      </div>
+                    </div>
+                    {expanded && (
+                      <div className="border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 px-4 py-2">
+                        {events.length === 0 ? (
+                          <p className="text-xs text-gray-400 py-2">No events.</p>
+                        ) : (
+                          events.map(ev => (
+                            <div key={ev.event_id} className="flex items-center justify-between py-1.5 text-xs">
+                              <span className="text-gray-700 dark:text-gray-300 truncate pr-2">{ev.title}</span>
+                              <span className="text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                                {ev.tickets}× · {formatPrice(ev.gross_cents)}
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
         ) : null}
       </div>
     </div>

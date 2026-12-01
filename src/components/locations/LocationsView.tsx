@@ -16,6 +16,7 @@ import { geocodeAddress, reverseGeocodeArea } from '../../lib/geocode';
 import { eventShareUrl } from '../../lib/openExternal';
 import { AddressAutocomplete } from './AddressAutocomplete';
 import { createHelpRequestsFromTitles } from '../../lib/eventHelpRequests';
+import { isPaidEvent, formatPrice, getPaymentMode } from '../../lib/eventPricing';
 import { TopicPicker } from '../events/TopicPicker';
 import { CreateTopicModal } from '../topics/CreateTopicModal';
 import { ServeWithGiftsFeed } from './ServeWithGiftsFeed';
@@ -764,6 +765,16 @@ export function LocationsView({ onOpenEvent }: LocationsViewProps = {}) {
                             🔁 {recurrenceLabel}
                           </div>
                         )}
+                        {getPaymentMode(event) === 'required' && (
+                          <div className="bg-emerald-600/95 backdrop-blur px-2.5 py-1 rounded-full shadow-sm text-xs font-semibold text-white">
+                            from {formatPrice(event.price_cents || 0, event.currency)}
+                          </div>
+                        )}
+                        {getPaymentMode(event) === 'optional' && (
+                          <div className="bg-blue-600/95 backdrop-blur px-2.5 py-1 rounded-full shadow-sm text-xs font-semibold text-white">
+                            ♥ Contribute
+                          </div>
+                        )}
                       </div>
                       <div className="absolute top-2 right-2 bg-white/95 dark:bg-gray-900/90 backdrop-blur px-2.5 py-1 rounded-full shadow-sm text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1">
                         <Calendar className="w-3 h-3 text-gray-400" />
@@ -892,12 +903,30 @@ export function LocationsView({ onOpenEvent }: LocationsViewProps = {}) {
                     )}
                   </div>
 
-                  {isRsvped || isWaitlisted ? (
+                  {isRsvped && isPaidEvent(event) ? (
+                    // Paid ticket → cancelling refunds it, which the detail view
+                    // owns (confirm dialog + Stripe refund). Open it.
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onOpenEvent?.(event.id); }}
+                      className="w-full px-4 py-2 rounded-lg text-sm font-medium bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
+                    >
+                      Cancel &amp; refund
+                    </button>
+                  ) : isRsvped || isWaitlisted ? (
                     <button
                       onClick={(e) => { e.stopPropagation(); handleCancelRSVP(event.id); }}
                       className="w-full px-4 py-2 rounded-lg text-sm font-medium bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
                     >
                       {isWaitlisted ? 'Leave waitlist' : 'Cancel RSVP'}
+                    </button>
+                  ) : isPaidEvent(event) ? (
+                    // Paid events are purchased on the detail view, which owns the
+                    // Stripe checkout flow. Opening it keeps a single payment path.
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onOpenEvent?.(event.id); }}
+                      className="w-full px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+                    >
+                      {isFull ? 'Sold out' : `Buy ticket · from ${formatPrice(event.price_cents || 0, event.currency)}`}
                     </button>
                   ) : (
                     <button
@@ -1006,6 +1035,8 @@ function eventToHostDraft(event: DbEvent): HostEventDraft {
       eventLocationName: e.locations?.name || '',
       eventAddress: e.locations?.address || '',
       capacity: e.capacity ?? DEFAULT_HOST_FORM.capacity,
+      paymentMode: getPaymentMode(e),
+      priceDollars: e.price_cents ? (e.price_cents / 100).toFixed(2) : '',
       description: e.description || '',
       visibility: e.visibility || 'public',
       study_topic: e.study_topic || '',
@@ -1031,6 +1062,8 @@ const DEFAULT_HOST_FORM = {
   eventLocationName: '',
   eventAddress: '',
   capacity: 12,
+  paymentMode: 'free' as 'free' | 'optional' | 'required',
+  priceDollars: '',
   description: '',
   visibility: 'public' as 'public' | 'private' | 'friends_only' | 'friends_of_friends',
   addressVisibility: 'attendees_only' as 'general_area' | 'attendees_only' | 'public',
@@ -1207,6 +1240,9 @@ function HostEventModal({ onClose, onEventCreated, onRequireAuth, initialDraft }
       date: formData.eventDate || new Date().toISOString().slice(0, 10),
       time: formData.eventTime || '00:00',
       capacity: formData.capacity,
+      payment_mode: formData.paymentMode,
+      price_cents: formData.paymentMode === 'free' ? 0 : (Math.max(0, Math.round(parseFloat(formData.priceDollars || '0') * 100)) || 0),
+      currency: 'CAD',
       image_url: imageUrl,
       visibility: formData.visibility,
       is_private: formData.visibility === 'private',
@@ -1455,6 +1491,56 @@ function HostEventModal({ onClose, onEventCreated, onRequireAuth, initialDraft }
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('events.capacity')}</label>
             <input type="number" name="capacity" value={formData.capacity} onChange={handleInputChange} min="4" max="300" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Payment</label>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { value: 'free', label: 'Free' },
+                { value: 'optional', label: 'Optional' },
+                { value: 'required', label: 'Required' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setFormData((prev) => ({ ...prev, paymentMode: opt.value }))}
+                  className={`py-2 rounded-lg text-sm font-medium border transition-colors ${
+                    formData.paymentMode === opt.value
+                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300'
+                      : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-gray-300'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {formData.paymentMode !== 'free' && (
+              <div className="relative mt-2">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">$</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={formData.priceDollars}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, priceDollars: e.target.value }))}
+                  placeholder="0.00"
+                  className="w-full pl-7 pr-28 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
+                  {formData.paymentMode === 'required' ? 'minimum' : 'suggested'} · CAD
+                </span>
+              </div>
+            )}
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              {formData.paymentMode === 'free'
+                ? 'Free to attend.'
+                : formData.paymentMode === 'optional'
+                  ? 'Attendees RSVP free and can choose to contribute (at least this amount). Everyone can pay more.'
+                  : 'Attendees must pay at least this amount to RSVP, and can pay more.'}
+              {formData.paymentMode !== 'free' && ' You receive the full amount — a small service & card-processing fee is added on top at checkout.'}
+            </p>
           </div>
 
           {/* Location type chips — shared by both event types */}

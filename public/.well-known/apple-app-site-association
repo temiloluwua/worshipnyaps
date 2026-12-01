@@ -1,0 +1,17 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID.com.worshipnyapps.app",
+        "paths": [
+          "/event/*",
+          "/e/*",
+          "/group/*",
+          "/shop",
+          "/shop/*"
+        ]
+      }
+    ]
+  }
+}

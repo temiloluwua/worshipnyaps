@@ -106,6 +106,11 @@ export interface Event {
   host_id: string;
   capacity: number;
   attendees?: number;
+  // Minimum/suggested amount in cents. Paid events route payment through Stripe.
+  price_cents?: number;
+  currency?: string;
+  // 'free' | 'optional' (attend free or contribute >= min) | 'required' (must pay >= min).
+  payment_mode?: 'free' | 'optional' | 'required';
   is_private: boolean;
   visibility: 'public' | 'private' | 'friends_only' | 'friends_of_friends';
   address_visibility?: 'general_area' | 'attendees_only' | 'public';
@@ -148,8 +153,11 @@ export interface EventAttendee {
   id: string;
   event_id: string;
   user_id: string;
-  status: 'registered' | 'attended' | 'cancelled';
+  status: 'registered' | 'attended' | 'cancelled' | 'waitlisted';
   registered_at: string;
+  payment_status?: 'none' | 'paid' | 'refunded';
+  stripe_checkout_session_id?: string | null;
+  amount_paid_cents?: number | null;
 }
 
 export type CommunityCategory = 'prayer_point' | 'testimony' | 'bible_study' | 'question' | 'general' | 'meme';

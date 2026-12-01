@@ -10,6 +10,7 @@ import { TopicPicker } from './TopicPicker';
 import { AddressAutocomplete } from '../locations/AddressAutocomplete';
 import { geocodeAddress } from '../../lib/geocode';
 import { createHelpRequestsFromTitles } from '../../lib/eventHelpRequests';
+import { getPaymentMode } from '../../lib/eventPricing';
 
 interface EditEventModalProps {
   event: DbEvent;
@@ -40,6 +41,13 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({ event, onClose, 
   });
   const [topicId, setTopicId] = useState<string | null>((event as { topic_id?: string | null }).topic_id ?? null);
   const [imageUrl, setImageUrl] = useState<string | null>((event as { image_url?: string | null }).image_url ?? null);
+  // Payment: mode (free / optional contribution / required ticket) + the minimum
+  // amount in dollars as a string so hosts can type decimals freely. Converted to
+  // integer cents on submit.
+  const [paymentMode, setPaymentMode] = useState<'free' | 'optional' | 'required'>(getPaymentMode(event));
+  const [priceDollars, setPriceDollars] = useState(
+    event.price_cents ? (event.price_cents / 100).toFixed(2) : ''
+  );
 
   // Location editing. Exact coords live on the linked `locations` row; the
   // public map stays fuzzed via the area-coords trigger that fires on update.
@@ -99,6 +107,9 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({ event, onClose, 
         allow_guest_rsvp: formData.allowGuestRsvp,
         image_url: imageUrl,
         topic_id: topicId,
+        payment_mode: paymentMode,
+        price_cents: paymentMode === 'free' ? 0 : (Math.max(0, Math.round(parseFloat(priceDollars || '0') * 100)) || 0),
+        currency: event.currency || 'CAD',
         updated_at: new Date().toISOString(),
       };
 
@@ -283,6 +294,56 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({ event, onClose, 
                 onChange={(v) => setFormData(prev => ({ ...prev, time: v }))}
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment</label>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { value: 'free', label: 'Free' },
+                { value: 'optional', label: 'Optional' },
+                { value: 'required', label: 'Required' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setPaymentMode(opt.value)}
+                  className={`py-2 rounded-lg text-sm font-medium border transition-colors ${
+                    paymentMode === opt.value
+                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300'
+                      : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-gray-300'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {paymentMode !== 'free' && (
+              <div className="relative mt-2">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">$</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={priceDollars}
+                  onChange={(e) => setPriceDollars(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full pl-7 pr-28 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
+                  {paymentMode === 'required' ? 'minimum' : 'suggested'} · {event.currency || 'CAD'}
+                </span>
+              </div>
+            )}
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              {paymentMode === 'free'
+                ? 'Free to attend.'
+                : paymentMode === 'optional'
+                  ? 'Attendees RSVP free and can choose to contribute (at least this amount). Everyone can pay more.'
+                  : 'Attendees must pay at least this amount to RSVP, and can pay more.'}
+              {paymentMode !== 'free' && ' You receive the full amount — a small service & card-processing fee is added on top at checkout.'}
+            </p>
           </div>
 
           <div>

@@ -60,6 +60,14 @@ export function LoginForm({ onSuccess, onSwitchToSignup }: LoginFormProps) {
           <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">{t('authModal.loginSubtitle')}</p>
         </div>
 
+        {/* Social-first: the one-tap paths lead, email sign-in follows. */}
+        <SocialAuthButtons onSuccess={onSuccess} mode="login" />
+
+        <div className="relative my-6">
+          <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200 dark:border-gray-700" /></div>
+          <div className="relative flex justify-center"><span className="px-3 bg-white dark:bg-gray-800 text-xs text-gray-400">or sign in with email</span></div>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
@@ -116,10 +124,6 @@ export function LoginForm({ onSuccess, onSwitchToSignup }: LoginFormProps) {
             )}
           </button>
         </form>
-
-        <div className="mt-6">
-          <SocialAuthButtons onSuccess={onSuccess} mode="login" />
-        </div>
 
         <div className="mt-5 text-center">
           <p className="text-sm text-gray-500 dark:text-gray-400">

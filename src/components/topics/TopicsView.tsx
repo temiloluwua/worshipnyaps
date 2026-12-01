@@ -27,6 +27,7 @@ import { AuthModal } from '../auth/AuthModal';
 import { ShareModal } from '../social/ShareModal';
 import { NearbyEventsRail } from './NearbyEventsRail';
 import { BuyCardGameModal } from '../shop/BuyCardGameModal';
+import { stripeProducts } from '../../stripe-config';
 import { Topic, CommunityCategory } from '../../lib/supabase';
 import toast from 'react-hot-toast';
 
@@ -122,6 +123,9 @@ interface TopicsViewProps {
   onFocusedTopicHandled?: () => void;
   openCreateRequest?: number;
   onOpenEvent?: (eventId: string) => void;
+  // Opens the Shop tab (the card-game showcase). When absent, the promo falls
+  // back to the region/buy modal directly.
+  onOpenShop?: () => void;
   // Restricted mode for under-18 users: read cards and shuffle only.
   // Hides the Community tab, the "Request a card" action, and all
   // per-card interactions (like / comment / share / bookmark / edit).
@@ -134,6 +138,7 @@ export function TopicsView({
   onFocusedTopicHandled,
   openCreateRequest,
   onOpenEvent,
+  onOpenShop,
   readOnly = false,
 }: TopicsViewProps = {}) {
   const { user, profile } = useAuth();
@@ -823,7 +828,7 @@ export function TopicsView({
           <div className="mb-6">
             <button
               type="button"
-              onClick={() => setShowBuyModal(true)}
+              onClick={() => (onOpenShop ? onOpenShop() : setShowBuyModal(true))}
               className="w-full flex items-center gap-4 p-4 rounded-2xl border border-blue-200 dark:border-blue-800/60 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 hover:shadow-md transition-shadow text-left"
             >
               <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center">
@@ -834,12 +839,12 @@ export function TopicsView({
                   Get the physical card game
                 </div>
                 <div className="text-xs text-gray-500 dark:text-gray-400">
-                  Bring the questions to your table — ships to Canada &amp; worldwide.
+                  70 cards for your table — a great gift for baptisms, graduations &amp; small groups.
                 </div>
               </div>
-              <span className="flex-shrink-0 inline-flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium">
+              <span className="flex-shrink-0 inline-flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap">
                 <ShoppingCart className="w-4 h-4" />
-                Buy now
+                {stripeProducts[0] ? `$${stripeProducts[0].price}` : 'Shop'}
               </span>
             </button>
           </div>

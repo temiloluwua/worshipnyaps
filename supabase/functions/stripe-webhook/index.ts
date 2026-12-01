@@ -117,6 +117,27 @@ async function handleEvent(event: Stripe.Event) {
           return;
         }
         console.info(`Successfully processed one-time payment for session: ${checkout_session_id}`);
+
+        // Event ticket? Confirm the buyer's seat. The metadata rides along from
+        // the checkout session we created in stripe-checkout.
+        const metadata = (stripeData as Stripe.Checkout.Session).metadata || {};
+        if (metadata.kind === 'event_ticket' && metadata.event_id && metadata.user_id) {
+          // Record the host-owed face value (fees are platform/Stripe's cut);
+          // the buyer's actual charge lives in stripe_orders.amount_total above.
+          const faceCents = Number(metadata.face_cents) || amount_total || 0;
+          const { data: seatStatus, error: seatError } = await supabase.rpc('claim_event_seat_paid', {
+            p_event_id: metadata.event_id,
+            p_user_id: metadata.user_id,
+            p_session_id: checkout_session_id,
+            p_amount_cents: faceCents,
+          });
+
+          if (seatError) {
+            console.error('Error confirming paid event seat:', seatError);
+          } else {
+            console.info(`Confirmed paid seat (${seatStatus}) for event ${metadata.event_id}, user ${metadata.user_id}`);
+          }
+        }
       } catch (error) {
         console.error('Error processing one-time payment:', error);
       }

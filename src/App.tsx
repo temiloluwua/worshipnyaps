@@ -44,6 +44,7 @@ import { useDirectMessages } from './hooks/useDirectMessages';
 import { useNotifications } from './hooks/useNotifications';
 import { useDevicePush } from './hooks/useDevicePush';
 import { useOAuthDeepLink } from './hooks/useOAuthDeepLink';
+import { useUniversalLinks } from './hooks/useUniversalLinks';
 import { Home, Settings as SettingsIcon } from 'lucide-react';
 import { Topic, supabase } from './lib/supabase';
 
@@ -112,6 +113,7 @@ function App() {
   const [showSettings, setShowSettings] = useState(false);
   const { loading, user, profile, signOut } = useAuth();
   useOAuthDeepLink();
+  useUniversalLinks();
   const { theme } = useTheme();
   const { totalUnread: unreadMessages } = useDirectMessages();
   const { unreadCount: unreadNotifications } = useNotifications();
@@ -763,6 +765,7 @@ function App() {
             onFocusedTopicHandled={() => setFocusedTopicId(null)}
             openCreateRequest={openCreatePostRequest}
             onOpenEvent={handleOpenEvent}
+            onOpenShop={() => setActiveTab('shop')}
           />
         )}
         {activeTab === 'search' && (

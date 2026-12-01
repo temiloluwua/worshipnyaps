@@ -12,7 +12,26 @@
     <meta name="description" content="Join Bible studies and community events across Calgary. Swipe through discussion cards, find local events, and connect with fellow believers." />
     <meta name="keywords" content="bible study, calgary, community, faith, worship, discussion, volunteer, christian, fellowship" />
     <meta name="author" content="Worship N Yaps Team" />
-    
+
+    <!-- Apple Smart App Banner. Shows an "Open / Get the app" banner in iOS
+         Safari so someone who opens a shared link (e.g. from a group chat)
+         without the app gets a one-tap route to the App Store — while guest
+         RSVP still works on the web right away. app-argument carries the
+         current URL so an already-installed app can open straight to it.
+         The id is injected below and guarded: until the real numeric App Store
+         id is set, the banner simply doesn't render (no broken banner). -->
+    <meta name="apple-itunes-app" id="smart-app-banner" />
+    <script>
+      (function () {
+        // TODO: replace with the numeric App Store id (digits only, e.g. 1234567890).
+        var APP_STORE_ID = 'APPSTORE_APP_ID';
+        var m = document.getElementById('smart-app-banner');
+        if (m && /^[0-9]+$/.test(APP_STORE_ID)) {
+          m.setAttribute('content', 'app-id=' + APP_STORE_ID + ', app-argument=' + window.location.href);
+        }
+      })();
+    </script>
+
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://www.worshipnyaps.com/" />
