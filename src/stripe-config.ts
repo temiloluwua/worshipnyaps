@@ -21,7 +21,7 @@ export const stripeProducts: StripeProduct[] = [
     priceId: 'price_1SwdvwGYDeETAPRkR8ueN6MU',
     name: 'Worship n Yaps Card Game',
     description: 'Go deeper than small talk. Draw a card, answer honestly, and watch your Bible study, small group, or friend circle open up like never before. 70 thoughtfully crafted discussion cards designed to spark real, meaningful conversations about faith, life, and everything in between.',
-    price: 29.99,
+    price: 33,
     currency: 'CAD',
     mode: 'payment',
     imageUrl: '/shop/card-game-main.jpg',
