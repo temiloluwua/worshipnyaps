@@ -80,8 +80,8 @@ export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAc
           <div className="relative h-[380px] sm:h-[440px] lg:h-[560px] mt-4 lg:mt-0">
             <div className="absolute right-0 top-4 w-[78%] h-[72%] rounded-[26px] bg-[#DCD7EF] rotate-[4deg]" />
             <img
-              src="/shop/card-game-groups.jpg"
-              alt="A Worship N Yaps gathering"
+              src="/shop/card-game-play-anywhere.jpg"
+              alt="Play the Worship n Yaps cards anywhere"
               className="absolute right-[2%] top-0 w-[74%] h-[70%] object-cover rounded-[26px] rotate-[4deg] shadow-lg"
               loading="eager"
             />
@@ -89,28 +89,9 @@ export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAc
               <img src="/shop/card-game-main.jpg" alt="Worship n Yaps card game" className="w-full rounded-lg object-cover aspect-square" />
               <div className="text-[9px] md:text-[10px] font-bold tracking-wide text-[#2650EB] mt-2 mb-1 text-center">ONE DECK. SO MANY GOOD YAPS.</div>
             </div>
-            <div className="absolute right-[6%] bottom-[2%] w-24 h-24 md:w-32 md:h-32 rounded-full bg-[#F9D865] rotate-[8deg] flex items-center justify-center text-center">
-              <span className="font-logo text-[#182A53] text-base md:text-xl leading-tight px-2">70 cards. Deeper yaps.</span>
-            </div>
           </div>
         </div>
       </header>
-
-      {/* ---------- At a glance ---------- */}
-      <section className="bg-[#2650EB] text-white">
-        <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-7 grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-8 text-center sm:text-left">
-          {[
-            { n: '70', label: 'thoughtfully crafted cards' },
-            { n: '3 topics', label: 'faith, relationships & lifestyle' },
-            { n: 'One community', label: 'Calgary, Canada. Everywhere else too.' },
-          ].map((s) => (
-            <div key={s.n} className="sm:flex sm:items-baseline sm:gap-3">
-              <div className="font-logo text-2xl md:text-[27px]">{s.n}</div>
-              <div className="text-sm text-white/90">{s.label}</div>
-            </div>
-          ))}
-        </div>
-      </section>
 
       {/* ---------- How it works ---------- */}
       <section id="how" className="bg-[#F8F5EE]">
