@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { openCardGameBuy } from '../../lib/cardGame';
 import { stripeProducts } from '../../stripe-config';
+import { supabase } from '../../lib/supabase';
 
 interface LandingPageProps {
   onEnter: () => void;
@@ -18,11 +19,25 @@ interface LandingPageProps {
 // Card-game-forward brand landing page (matches the Figma). Mobile-first: every
 // section reflows to a single column on phones and approximates the 1440px
 // desktop design at md+. Drives two actions: buy the deck, join the community.
-export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAccount, onLogin }: LandingPageProps) {
+export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onViewTopics, onViewTopicOfDay, onCreateAccount, onLogin }: LandingPageProps) {
   const product = stripeProducts[0];
   const priceLabel = `CA$${(product?.price ?? 29.99).toFixed(2)}`;
   // How-to-Play starts collapsed so the page stays light; the button expands it.
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+
+  // Live Topic of the Day — same server source the in-app feed uses, so the
+  // landing always shows today's real question (and gives Google fresh content).
+  const [todayTopic, setTodayTopic] = useState<{ id: string; title: string; bible_verse?: string | null } | null>(null);
+  useEffect(() => {
+    supabase.rpc('get_topic_of_the_day').then(({ data }) => {
+      if (data) setTodayTopic((Array.isArray(data) ? data[0] : data) as typeof todayTopic);
+    });
+  }, []);
+  const openDeck = () => (onViewTopics ?? onEnter)();
+  const openTodayTopic = () => {
+    if (todayTopic?.id && onViewTopicOfDay) onViewTopicOfDay(todayTopic.id);
+    else openDeck();
+  };
 
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -57,7 +72,17 @@ export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAc
 
       {/* ---------- Hero ---------- */}
       <header className="bg-[#F8F5EE]">
-        <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-12 md:py-14 grid lg:grid-cols-2 gap-12 items-center">
+        <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-12 md:py-14 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+          {/* Image leads (first in the DOM, so it's on top on mobile). */}
+          <div className="order-first">
+            <img
+              src="/shop/card-game-main.jpg"
+              alt="Worship n Yaps Christian conversation card game"
+              className="w-full max-w-md mx-auto lg:max-w-none rounded-[26px] shadow-lg object-cover aspect-square"
+              loading="eager"
+            />
+          </div>
+
           <div>
             <h1 className="font-logo text-[#2650EB] leading-[1.05] text-[clamp(2.75rem,8vw,5rem)]">
               Less small talk. More soul talk.
@@ -75,34 +100,12 @@ export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAc
             </div>
             <p className="mt-6 text-sm font-medium text-[#5B6272]">70 cards &nbsp;/&nbsp; 3–20 people &nbsp;/&nbsp; Free app, too</p>
           </div>
-
-          {/* Photo collage */}
-          <div className="relative h-[380px] sm:h-[440px] lg:h-[560px] mt-4 lg:mt-0">
-            <div className="absolute right-0 top-4 w-[78%] h-[72%] rounded-[26px] bg-[#DCD7EF] rotate-[4deg]" />
-            <img
-              src="/shop/card-game-play-anywhere.jpg"
-              alt="Play the Worship n Yaps cards anywhere"
-              className="absolute right-[2%] top-0 w-[74%] h-[70%] object-cover rounded-[26px] rotate-[4deg] shadow-lg"
-              loading="eager"
-            />
-            <div className="absolute left-0 bottom-0 w-[46%] bg-white rounded-2xl shadow-[0_12px_28px_rgba(20,26,51,0.14)] -rotate-[7deg] p-2.5">
-              <img src="/shop/card-game-main.jpg" alt="Worship n Yaps card game" className="w-full rounded-lg object-cover aspect-square" />
-              <div className="text-[9px] md:text-[10px] font-bold tracking-wide text-[#2650EB] mt-2 mb-1 text-center">ONE DECK. SO MANY GOOD YAPS.</div>
-            </div>
-          </div>
         </div>
       </header>
 
       {/* ---------- How it works ---------- */}
       <section id="how" className="bg-[#F8F5EE]">
         <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-16">
-          <div className="grid lg:grid-cols-2 gap-6 lg:items-end mb-12">
-            <h2 className="font-logo text-[#182A53] leading-[1.1] text-[clamp(2rem,5vw,3.2rem)]">Less pressure. More connection.</h2>
-            <p className="text-[#5B6272] text-lg md:text-xl md:leading-[30px] max-w-lg">
-              No need to have all the answers — just a little curiosity and your people.
-            </p>
-          </div>
-
           <div className="grid md:grid-cols-3 gap-10 md:gap-8">
             {[
               { n: '01', title: 'Gather your people', body: 'A few friends, your small group, or the family. Made for groups of 3–20.' },
@@ -124,8 +127,27 @@ export function LandingPage({ onEnter, onViewEvents, onViewCommunity, onCreateAc
       {/* ---------- Inside the deck ---------- */}
       <section id="deck" className="bg-[#EAE8F5]">
         <div className="max-w-[1440px] mx-auto px-5 md:px-16 py-16">
-          <h2 className="font-logo text-[#182A53] leading-[1.1] text-[clamp(2rem,5.5vw,3.4rem)]">Big questions. Honest answers.</h2>
-          <p className="mt-4 text-[#5B6272] text-lg md:text-[19px]">Faith, relationships, and real life — a conversation for every table.</p>
+          <h2 className="font-logo text-[#182A53] leading-[1.1] text-[clamp(2rem,5.5vw,3.4rem)]">Conversation starters</h2>
+
+          {/* Live Topic of the Day */}
+          {todayTopic && (
+            <button
+              onClick={openTodayTopic}
+              className="mt-6 w-full text-left bg-white rounded-2xl border border-[#E0DEEF] p-5 md:p-6 hover:shadow-md transition-shadow"
+            >
+              <div className="text-[11px] font-bold tracking-wide text-[#2650EB]">TOPIC OF THE DAY</div>
+              <div className="mt-2 font-logo text-[#182A53] text-xl md:text-2xl leading-snug">{todayTopic.title}</div>
+              {todayTopic.bible_verse && (
+                <div className="mt-2 text-sm text-[#5B6272]">{todayTopic.bible_verse}</div>
+              )}
+            </button>
+          )}
+          <button
+            onClick={openDeck}
+            className="mt-3 inline-flex items-center gap-1.5 text-[#2650EB] font-bold hover:underline"
+          >
+            See more topics on the virtual deck <ArrowUpRight className="w-4 h-4" />
+          </button>
 
           <div className="mt-10 grid md:grid-cols-3 gap-6 md:gap-8">
             <DeckCard

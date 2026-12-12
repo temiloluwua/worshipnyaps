@@ -8,10 +8,12 @@
          viewport-fit=cover the WKWebView renders in a smaller safe frame and
          the app looks zoomed / cropped. maximum-scale=1 prevents iOS from
          zooming in when a form field is focused. -->
-    <title>Worship N Yaps - Calgary Bible Study Community</title>
-    <meta name="description" content="Join Bible studies and community events across Calgary. Swipe through discussion cards, find local events, and connect with fellow believers." />
-    <meta name="keywords" content="bible study, calgary, community, faith, worship, discussion, volunteer, christian, fellowship" />
-    <meta name="author" content="Worship N Yaps Team" />
+    <title>Worship N Yaps — Christian Conversation Card Game &amp; Faith Community</title>
+    <meta name="description" content="Worship N Yaps is a Christian conversation card game and community app. 70 discussion cards spark honest talks about faith, relationships, and life — plus find Bible studies, host gatherings, and connect with believers anywhere." />
+    <meta name="keywords" content="christian conversation card game, bible study card game, faith conversation starters, christian discussion cards, small group questions, youth group game, discipleship cards, christian community app, bible study questions" />
+    <meta name="author" content="Worship N Yaps" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.worshipnyaps.com/" />
 
     <!-- Apple Smart App Banner. Shows an "Open / Get the app" banner in iOS
          Safari so someone who opens a shared link (e.g. from a group chat)
@@ -35,16 +37,52 @@
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://www.worshipnyaps.com/" />
-    <meta property="og:title" content="Worship N Yaps - Calgary Bible Study Community" />
-    <meta property="og:description" content="Join Bible studies and community events across Calgary. Swipe through discussion cards, find local events, and connect with fellow believers." />
+    <meta property="og:title" content="Worship N Yaps — Christian Conversation Card Game &amp; Faith Community" />
+    <meta property="og:description" content="A Christian conversation card game and community app. 70 discussion cards spark honest talks about faith, relationships, and life — plus Bible studies and events anywhere." />
     <meta property="og:image" content="https://www.worshipnyaps.com/og-image.jpg" />
+    <meta property="og:site_name" content="Worship N Yaps" />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
     <meta property="twitter:url" content="https://www.worshipnyaps.com/" />
-    <meta property="twitter:title" content="Worship N Yaps - Calgary Bible Study Community" />
-    <meta property="twitter:description" content="Join Bible studies and community events across Calgary. Swipe through discussion cards, find local events, and connect with fellow believers." />
+    <meta property="twitter:title" content="Worship N Yaps — Christian Conversation Card Game &amp; Faith Community" />
+    <meta property="twitter:description" content="A Christian conversation card game and community app. 70 discussion cards spark honest talks about faith, relationships, and life — plus Bible studies and events anywhere." />
     <meta property="twitter:image" content="https://www.worshipnyaps.com/og-image.jpg" />
+
+    <!-- Structured data for search engines (WebSite + the card-game Product). -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "name": "Worship N Yaps",
+          "url": "https://www.worshipnyaps.com/",
+          "logo": "https://www.worshipnyaps.com/yaps-logo.png"
+        },
+        {
+          "@type": "WebSite",
+          "name": "Worship N Yaps",
+          "url": "https://www.worshipnyaps.com/"
+        },
+        {
+          "@type": "Product",
+          "name": "Worship n Yaps Card Game",
+          "description": "70 Christian conversation cards that spark honest talks about faith, relationships, and life. Great for small groups, youth ministries, and families.",
+          "image": "https://www.worshipnyaps.com/shop/card-game-main.jpg",
+          "brand": { "@type": "Brand", "name": "Worship N Yaps" },
+          "category": "Games & Toys",
+          "offers": {
+            "@type": "Offer",
+            "price": "33.00",
+            "priceCurrency": "CAD",
+            "availability": "https://schema.org/InStock",
+            "url": "https://www.worshipnyaps.com/shop"
+          }
+        }
+      ]
+    }
+    </script>
 
     <!-- Third-party auth widgets — always loaded async/defer so a slow CDN
          can never block first paint. App Store review flagged blank-screen
