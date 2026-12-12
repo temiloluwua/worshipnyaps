@@ -176,7 +176,50 @@
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Static, crawlable snapshot of the landing page. Search engines index
+         this real content immediately (an SPA otherwise serves an empty shell);
+         React replaces #root on mount, and the branded splash covers it so users
+         never see it. Keep the key copy here in sync with LandingPage.tsx. -->
+    <div id="root">
+      <div style="max-width:960px;margin:0 auto;padding:40px 20px;font-family:system-ui,-apple-system,sans-serif;color:#182A53;line-height:1.5">
+        <header>
+          <strong style="color:#2650EB;font-size:20px">Worship N Yaps</strong>
+          <nav>
+            <a href="/shop">The cards</a> ·
+            <a href="/shop">How it works</a> ·
+            <a href="/">Community</a>
+          </nav>
+        </header>
+        <main>
+          <h1 style="color:#2650EB;font-size:40px;margin:24px 0 8px">Less small talk. More soul talk.</h1>
+          <p style="font-size:20px">Worship N Yaps is a Christian conversation card game and community app. A card deck that starts the conversation — and a community that keeps it going.</p>
+          <p><a href="/shop">Buy the card · CA$33</a> &nbsp; <a href="/">Join the community</a></p>
+
+          <h2>Conversation starters</h2>
+          <p>70 thoughtfully crafted cards across Faith, Relationships, and Lifestyle — a question for every table. Each card has an opening question, Bible references, and follow-up questions.</p>
+          <ul>
+            <li>How to be the light of the world? (Matthew 5:14–16)</li>
+            <li>Am I the drama? Taking accountability. (Matthew 7:3–5)</li>
+            <li>How to honor your parents as an adult? (Ephesians 6:2)</li>
+          </ul>
+
+          <h2>How it works</h2>
+          <ol>
+            <li><strong>Gather your people.</strong> A few friends, your small group, or the family — made for groups of 3–20.</li>
+            <li><strong>Draw a card. Open up.</strong> Start with the question, explore the Bible references, then keep the conversation going.</li>
+            <li><strong>Keep growing together.</strong> Take the conversation beyond the table — find gatherings and community in the free app.</li>
+          </ol>
+
+          <h2 id="shop">Worship n Yaps Card Game</h2>
+          <p>70 Christian conversation cards for Bible studies, small groups, family devotions, and anyone who loves a good conversation. CA$33 + shipping. Ships across Canada &amp; worldwide.</p>
+          <p><a href="https://www.amazon.ca/dp/B0HHBW23VR" rel="nofollow">Order on Amazon.ca</a></p>
+
+          <h2>Your people. Beyond Sunday.</h2>
+          <p>The free app is your community toolkit — find Bible studies and events near you, host gatherings without the hassle, and keep the conversation going all week.</p>
+        </main>
+        <p style="margin-top:32px;color:#5B6272">Loading the Worship N Yaps app…</p>
+      </div>
+    </div>
 
     <!-- Branded loading screen (see <style> above). Shown until React mounts. -->
     <div id="app-splash" role="status" aria-label="Loading Worship N Yaps">
