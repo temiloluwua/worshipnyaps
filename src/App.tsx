@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { Header } from './components/Header';
 import { BottomNavigation, TabType } from './components/BottomNavigation';
 import { TopicsView } from './components/topics/TopicsView';
@@ -85,7 +86,8 @@ function signedInIsMinor(
 }
 
 function App() {
-  const [showLanding, setShowLanding] = useState(true);
+  // Skip the marketing landing on native — users already installed the app.
+  const [showLanding, setShowLanding] = useState(() => !Capacitor.isNativePlatform());
   const [activeTab, setActiveTab] = useState<TabType>('topics');
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
@@ -164,7 +166,7 @@ function App() {
       wasSignedIn.current = true;
     } else if (wasSignedIn.current) {
       wasSignedIn.current = false;
-      setShowLanding(true);
+      if (!Capacitor.isNativePlatform()) setShowLanding(true);
       setActiveTab('topics');
       setActiveEventId(null);
       setActiveGroupId(null);
