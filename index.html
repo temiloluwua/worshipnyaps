@@ -78,7 +78,28 @@
             "price": "33.00",
             "priceCurrency": "CAD",
             "availability": "https://schema.org/InStock",
-            "url": "https://www.worshipnyaps.com/shop"
+            "url": "https://www.worshipnyaps.com/shop",
+            "hasMerchantReturnPolicy": {
+              "@type": "MerchantReturnPolicy",
+              "applicableCountry": "CA",
+              "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+              "merchantReturnDays": 30,
+              "returnMethod": "https://schema.org/ReturnByMail",
+              "returnFees": "https://schema.org/FreeReturn"
+            },
+            "shippingDetails": {
+              "@type": "OfferShippingDetails",
+              "shippingRate": {
+                "@type": "MonetaryAmount",
+                "value": "0",
+                "currency": "CAD"
+              },
+              "shippingDestination": {
+                "@type": "DefinedRegion",
+                "addressCountry": "CA"
+              },
+              "doesNotShip": false
+            }
           }
         }
       ]
